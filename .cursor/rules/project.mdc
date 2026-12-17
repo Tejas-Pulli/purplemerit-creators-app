@@ -1,0 +1,10 @@
+---
+description: Engineering and UI fidelity rules for Creators.app React JavaScript implementation
+globs: ["src/**/*"]
+---
+
+- Match the visual layout, typography, spacing, colors, states, and copy of the Figma screens accurately.
+- Never render internal flow codes or screen numbers (such as 3a, 3b, 3c, 3e, 3f, 3g, ACC-001, PRO-001, or C0-C51b) in visible end-user UI copy; keep Figma screen references inside code comments only.
+- Keep storage reads/writes, normalization, and lookup logic inside `src/storage/creatorsStorage.js` and helper hooks rather than duplicating logic inside JSX.
+- Normalize emails (trim, lowercase), usernames (trim, lowercase, strip leading `@`), and phone numbers before checking duplicates or saving records.
+- Write clean, well-commented, human-readable JavaScript and React components.
