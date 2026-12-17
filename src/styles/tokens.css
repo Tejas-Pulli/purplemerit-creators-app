@@ -1,4 +1,4 @@
-/* Design tokens shared across Auth (Figma: 3a-3e), Profile & Website Preview (3f-3g), and Bookings (C0-C51b). */
+/* Design tokens shared across Auth (Figma: 3a-3e), Lo-Fi Landing Page, Profile & Website Preview (3f-3g), and Bookings (C0-C51b). */
 :root {
   --bg-page: #ffffff;
   --bg-subtle: #f7f7f8;
@@ -20,6 +20,17 @@
   --warning-border: #fcd34d;
   --success: #15803d;
   --success-bg: #16a34a;
+
+  /* Figma Landing Page — Lo-Fi (Dummy) color and radius tokens */
+  --lofi-header-bg: #f5f5f5;
+  --lofi-eyebrow-color: #8c8c8c;
+  --lofi-headline-color: #333333;
+  --lofi-copy-color: #737373;
+  --lofi-btn-primary-bg: #4d4d4d;
+  --lofi-btn-secondary-border: #b3b3b3;
+  --lofi-placeholder-bg: #d9d9d9;
+  --lofi-radius: 4px;
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -27,7 +38,7 @@
   --radius-pill: 9999px;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
   --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.18);
-  --font-active: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-active: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 * {
@@ -45,7 +56,7 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* Ensure form buttons and inputs inherit the active design font rather than browser defaults. */
+/* Ensure form controls inherit the active design font. */
 button,
 input {
   font-family: inherit;

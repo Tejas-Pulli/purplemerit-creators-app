@@ -1,131 +1,177 @@
-import { useEffect, useState } from 'react';
-import { LogOut, Sparkles } from 'lucide-react';
-import { AuthModal } from './components/auth/AuthModal';
+import React, { useCallback, useEffect, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import AuthModal from './components/auth/AuthModal';
+import LandingPage from './components/landing/LandingPage';
+import ProtectedRoute from './components/routing/ProtectedRoute';
 import { creatorsStorage } from './storage/creatorsStorage';
 import './components/auth/auth.css';
 
+// Application routes:
+// '/'           -> LandingPage (Figma: Landing Page & 3a trigger)
+// '/onboarding' -> ProtectedRoute -> Profile completion (Figma: 3f Complete your profile)
+// '/workspace'  -> ProtectedRoute -> Creator workspace (Figma: 3g Website Preview & C0-C51b Bookings)
+const ROUTES = {
+  landing: '/',
+  onboarding: '/onboarding',
+  workspace: '/workspace',
+};
+
+// Reads current pathname on load and normalizes unknown routes to '/'.
+const getInitialRoute = () => {
+  const path = window.location.pathname;
+  if (path === ROUTES.onboarding || path === ROUTES.workspace) {
+    return path;
+  }
+  return ROUTES.landing;
+};
+
 /**
- * Main application shell for Phase 2:
- * - Renders the Landing screen & modal trigger (Figma: 3a — Sign In / Sign Up)
- * - Opens AuthModal across email/phone entry, password sign-in/recovery (3b, 3b-recovery-1/2),
- *   new account setup (3c), and mobile OTP (3e)
- * - Routes authenticated creators based on `profileCompleted` (false -> Profile setup next in Phase 3 [3f];
- *   true -> Creator workspace preview ready for Phases 3-5 [3g, C0-C51b])
+ * Clean root router and session controller for Creators.app.
  */
-export function App() {
+const App = () => {
+  const [currentRoute, setCurrentRoute] = useState(getInitialRoute);
   const [currentUser, setCurrentUser] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  // Restore active creator session from localStorage on initial load.
-  useEffect(() => {
-    const sessionId = creatorsStorage.getSessionUserId();
-    if (!sessionId) return;
-    const found = creatorsStorage.getUsers().find((u) => u.id === sessionId);
-    if (found) {
-      setCurrentUser(found);
+  // Navigates to a route and updates browser history.
+  const navigate = useCallback((nextRoute) => {
+    const target = Object.values(ROUTES).includes(nextRoute) ? nextRoute : ROUTES.landing;
+    if (window.location.pathname !== target) {
+      window.history.pushState({}, '', target);
     }
+    setCurrentRoute(target);
   }, []);
 
-  // Stores the authenticated creator in React state after sign-in, sign-up, or OTP verification.
-  function handleAuthenticated(user) {
-    setCurrentUser(user);
-  }
+  // Keeps React route state synced with browser Back/Forward buttons.
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(getInitialRoute());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
-  // Clears the stored session ID and returns to the logged-out landing view.
-  function handleSignOut() {
+  // Validates stored session ID against real localStorage user records; clears stale IDs.
+  useEffect(() => {
+    const sessionId = creatorsStorage.getSessionUserId();
+    if (!sessionId) {
+      setCurrentUser(null);
+      return;
+    }
+
+    const foundUser = creatorsStorage.getUsers().find((u) => u.id === sessionId);
+    if (!foundUser) {
+      creatorsStorage.setSessionUserId(null);
+      setCurrentUser(null);
+      setCurrentRoute(ROUTES.landing);
+      return;
+    }
+
+    setCurrentUser(foundUser);
+  }, []);
+
+  // Routes authenticated accounts to '/onboarding' (3f) if incomplete or '/workspace' (3g) if active.
+  const handleAuthenticated = (user) => {
+    setCurrentUser(user);
+    navigate(user.profileCompleted ? ROUTES.workspace : ROUTES.onboarding);
+  };
+
+  // Clears active session and returns to '/'.
+  const handleSignOut = () => {
     creatorsStorage.setSessionUserId(null);
     setCurrentUser(null);
-  }
+    navigate(ROUTES.landing);
+  };
+
+  const redirectToLanding = useCallback(() => {
+    navigate(ROUTES.landing);
+  }, [navigate]);
+
+  const redirectToOnboarding = useCallback(() => {
+    navigate(ROUTES.onboarding);
+  }, [navigate]);
 
   return (
     <div className="landing-shell">
-      <header className="landing-nav">
-        <span className="brand-mark">
-          <span className="brand-dot">C</span>
-          Creators.app
-        </span>
+      {/* Public Landing Page */}
+      {currentRoute === ROUTES.landing && (
+        <LandingPage onOpenAuth={() => setAuthModalOpen(true)} />
+      )}
 
-        {currentUser ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              {currentUser.email || currentUser.phone}
+      {/* Protected Onboarding Route ('/onboarding' — Figma: 3f) */}
+      {currentRoute === ROUTES.onboarding && (
+        <ProtectedRoute user={currentUser} onRedirectToLanding={redirectToLanding}>
+          <header className="landing-nav">
+            <span className="brand-mark">
+              <span className="brand-dot">C</span>
+              Creators.app
             </span>
-            <button type="button" className="btn-secondary" onClick={handleSignOut}>
-              <LogOut size={15} />
-              Sign out
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button type="button" className="btn-secondary" onClick={() => setAuthModalOpen(true)}>
-              Log in
-            </button>
-            <button type="button" className="btn-primary" onClick={() => setAuthModalOpen(true)}>
-              Get started
-            </button>
-          </div>
-        )}
-      </header>
+            <div className="landing-header-actions">
+              <span className="landing-link">{currentUser?.email || currentUser?.phone}</span>
+              <button type="button" className="btn-secondary" onClick={handleSignOut}>
+                <LogOut size={15} />
+                Sign out
+              </button>
+            </div>
+          </header>
 
-      {/* Landing View (Figma: 3a) */}
-      {!currentUser && (
-        <main className="landing-hero">
-          <div className="landing-badge">
-            <Sparkles size={14} />
-            Creator storefront &amp; 1:1 call bookings
-          </div>
-          <h1 className="landing-title">Your creator page, content hub, and 1:1 calls in one place</h1>
-          <p className="landing-subtitle">
-            Build your creator profile, customize your public link, manage weekly availability, and host
-            paid voice or video calls with fans and brands.
-          </p>
-          <div className="landing-actions">
-            <button type="button" className="btn-primary" onClick={() => setAuthModalOpen(true)}>
-              Create your creator account
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => setAuthModalOpen(true)}>
-              Sign in
-            </button>
-          </div>
-        </main>
+          <main className="landing-hero">
+            <div className="landing-badge">Account ready · Profile setup next</div>
+            <h1 className="landing-title">Finish setting up your creator profile</h1>
+            <p className="landing-subtitle">
+              Signed in as <strong>{currentUser?.email || currentUser?.phone}</strong>. Your
+              profile photo, display name, and unique handle setup arrive next in Phase 3.
+            </p>
+            <div className="landing-actions">
+              <button type="button" className="btn-secondary" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          </main>
+        </ProtectedRoute>
       )}
 
-      {/* New or Incomplete Account State (`profileCompleted === false` -> Phase 3 Profile Completion [3f]) */}
-      {currentUser && !currentUser.profileCompleted && (
-        <main className="landing-hero">
-          <div className="landing-badge">Account ready · Profile setup next</div>
-          <h1 className="landing-title">Finish setting up your creator profile</h1>
-          <p className="landing-subtitle">
-            Signed in as <strong>{currentUser.email || currentUser.phone}</strong>. Your profile is not
-            complete yet—profile photo, name, and handle setup are coming up next.
-          </p>
-          <div className="landing-actions">
-            <button type="button" className="btn-secondary" onClick={handleSignOut}>
-              Sign out
-            </button>
-          </div>
-        </main>
+      {/* Protected Workspace Route ('/workspace' — requires auth + profileCompleted) */}
+      {currentRoute === ROUTES.workspace && (
+        <ProtectedRoute
+          user={currentUser}
+          requireCompletedProfile
+          onRedirectToLanding={redirectToLanding}
+          onRedirectToOnboarding={redirectToOnboarding}
+        >
+          <header className="landing-nav">
+            <span className="brand-mark">
+              <span className="brand-dot">C</span>
+              Creators.app
+            </span>
+            <div className="landing-header-actions">
+              <span className="landing-link">{currentUser?.email || currentUser?.phone}</span>
+              <button type="button" className="btn-secondary" onClick={handleSignOut}>
+                <LogOut size={15} />
+                Sign out
+              </button>
+            </div>
+          </header>
+
+          <main className="landing-hero">
+            <div className="landing-badge">Signed in · Profile active</div>
+            <h1 className="landing-title">
+              Welcome back, {currentUser?.firstName || currentUser?.username || 'Creator'}
+            </h1>
+            <p className="landing-subtitle">
+              Your creator link <strong>creators.app/{currentUser?.username || 'creator'}</strong> is
+              active. Full website preview/customizer and bookings workspace arrive next.
+            </p>
+            <div className="landing-actions">
+              <button type="button" className="btn-secondary" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          </main>
+        </ProtectedRoute>
       )}
 
-      {/* Completed Account State (`profileCompleted === true` -> Website Preview [3g] & Bookings [C0-C51b]) */}
-      {currentUser && currentUser.profileCompleted && (
-        <main className="landing-hero">
-          <div className="landing-badge">Signed in · Profile active</div>
-          <h1 className="landing-title">
-            Welcome back, {currentUser.firstName || currentUser.username}
-          </h1>
-          <p className="landing-subtitle">
-            Your creator link <strong>creators.app/{currentUser.username || 'creator'}</strong> is active.
-            Website preview/customizer and bookings management arrive in upcoming phases.
-          </p>
-          <div className="landing-actions">
-            <button type="button" className="btn-secondary" onClick={handleSignOut}>
-              Sign out
-            </button>
-          </div>
-        </main>
-      )}
-
+      {/* Authentication Modal (Figma: 3a, 3b, 3b-recovery-1/2, 3c, 3e) */}
       <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
@@ -133,6 +179,6 @@ export function App() {
       />
     </div>
   );
-}
+};
 
 export default App;

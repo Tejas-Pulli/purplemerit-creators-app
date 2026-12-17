@@ -18,7 +18,7 @@ const DEMO_OTP_CODE = '123456';
  * - Figma: 3c — New Account Password creation + strength validation
  * - Figma: 3e — 6-digit Mobile OTP verification + 00:30 resend countdown
  */
-export function AuthModal({ isOpen, onClose, onAuthenticated }) {
+const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
   // Active identifier channel: 'email' or 'phone' (Figma: 3a).
   const [channel, setChannel] = useState('email');
 
@@ -667,3 +667,5 @@ export function AuthModal({ isOpen, onClose, onAuthenticated }) {
     </div>
   );
 }
+
+export default AuthModal;

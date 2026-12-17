@@ -1,4 +1,4 @@
-/* Layout and interactive styles for Landing & Auth Modal (Figma: 3a Sign In/Sign Up, 3b Existing Password, 3b-recovery-1/2 Reset Password, 3c New Password, 3e OTP). */
+/* Styles for Creators.app LandingPage (matching Figma Lo-Fi layout specs with Creators.app copy) and AuthModal (Figma: 3a-3e). */
 
 .landing-shell {
   min-height: 100vh;
@@ -7,28 +7,105 @@
   background: var(--bg-page);
 }
 
+/* Header bar: background #F5F5F5 matching Figma Lo-Fi landing page */
 .landing-nav {
+  width: 100%;
+  background: var(--lofi-header-bg);
+  padding: 16px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 32px;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: 24px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
+/* Center Nav Links: Horizontal, Gap: 32px */
+.landing-links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+/* Nav link typography: Inter, Regular (400), 14px, line-height 100%, letter-spacing 0%, #737373 */
+.landing-link {
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0;
+  color: var(--lofi-copy-color);
+  text-decoration: none;
+}
+
+.landing-link:hover {
+  color: var(--lofi-headline-color);
+}
+
+.landing-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Plain Sign In trigger in header matching Figma top-right Sign In */
+.header-signin-btn {
+  background: transparent;
+  border: none;
+  padding: 8px 10px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0;
+  color: var(--lofi-headline-color);
+  cursor: pointer;
+}
+
+.header-signin-btn:hover {
+  opacity: 0.75;
+}
+
+/* Primary header button ("Join as a Creator"): Radius 4px, Fill #4D4D4D */
+.header-join-btn {
+  background: var(--lofi-btn-primary-bg);
+  color: var(--text-inverse);
+  border: none;
+  border-radius: var(--lofi-radius);
+  padding: 12px 20px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.header-join-btn:hover {
+  opacity: 0.92;
+}
+
+/* Brand mark on left of header */
 .brand-mark {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-family: 'Inter', sans-serif;
   font-weight: 600;
   font-size: 16px;
-  color: var(--text-primary);
+  line-height: 100%;
+  color: var(--lofi-headline-color);
 }
 
 .brand-dot {
   width: 28px;
   height: 28px;
-  border-radius: 9px;
-  background: var(--surface-dark);
+  border-radius: 6px;
+  background: var(--lofi-btn-primary-bg);
   color: var(--text-inverse);
   display: inline-flex;
   align-items: center;
@@ -37,69 +114,272 @@
   font-weight: 700;
 }
 
+/* Centered Hero Section */
 .landing-hero {
-  flex: 1;
-  max-width: 780px;
+  width: 100%;
+  max-width: 1048px;
   margin: 0 auto;
-  padding: 72px 24px 96px;
+  padding: 56px 24px 48px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+/* Eyebrow text: width 210px, height 15px, 0 deg, opacity 1, Inter 400, 12px, line-height 100%, letter-spacing 10%, #8C8C8C */
+.landing-eyebrow {
+  width: 210px;
+  min-height: 15px;
+  transform: rotate(0deg);
+  opacity: 1;
+  margin: 0 0 14px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 100%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lofi-eyebrow-color);
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
 }
 
-.landing-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-bottom: 20px;
-}
-
+/* Headline: 760px width, Inter Bold (700), 48px, line-height 100%, letter-spacing 0%, center, #333333 */
 .landing-title {
-  margin: 0;
-  font-size: clamp(2rem, 4.5vw, 3.1rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  font-weight: 650;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 0 18px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-style: normal;
+  font-size: clamp(2rem, 4.5vw, 48px);
+  line-height: 100%;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--lofi-headline-color);
 }
 
+/* Supporting copy: 560px width, Inter Regular (400), 18px, line-height 100%, letter-spacing 0%, center, #737373 */
 .landing-subtitle {
-  margin: 16px 0 32px;
+  width: 100%;
   max-width: 560px;
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--text-secondary);
+  margin: 0 0 24px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--lofi-copy-color);
 }
 
+/* CTA Row: Horizontal, Gap: 12px */
 .landing-actions {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   gap: 12px;
   justify-content: center;
+  align-items: center;
 }
 
-.btn-primary {
-  height: 44px;
-  padding: 0 20px;
-  border-radius: var(--radius-md);
+/* Primary button ("Get Started"): Radius 4px, Padding 12px top/bottom, 24px left/right, Fill #4D4D4D */
+.cta-primary-btn {
+  min-width: 126px;
+  height: 43px;
+  padding: 12px 24px;
+  border-radius: var(--lofi-radius);
   border: none;
-  background: var(--surface-dark);
+  background: var(--lofi-btn-primary-bg);
   color: var(--text-inverse);
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
   font-size: 14px;
-  font-weight: 500;
+  line-height: 100%;
+  letter-spacing: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  text-decoration: none;
+}
+
+.cta-primary-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.cta-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Secondary button ("Learn More"): Radius 4px, Border 1px solid #B3B3B3, Padding 12px top/bottom, 24px left/right */
+.cta-secondary-btn {
+  min-width: 126px;
+  height: 43px;
+  padding: 12px 24px;
+  border-radius: var(--lofi-radius);
+  border: 1px solid var(--lofi-btn-secondary-border);
+  background: var(--bg-page);
+  color: var(--lofi-headline-color);
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 100%;
+  letter-spacing: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.cta-secondary-btn:hover:not(:disabled) {
+  background: var(--lofi-header-bg);
+}
+
+/* Hero image container matching 1000px max-width x 460px height with #D9D9D9 backing */
+.hero-media-frame {
+  width: 100%;
+  max-width: 1000px;
+  height: 460px;
+  margin-top: 36px;
+  border-radius: var(--lofi-radius);
+  overflow: hidden;
+  background: var(--lofi-placeholder-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-media-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Landing page feature & session overview sections */
+.landing-section {
+  width: 100%;
+  max-width: 1048px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+
+.section-head {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto 32px;
+}
+
+.section-eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--lofi-eyebrow-color);
+  text-transform: uppercase;
+}
+
+.section-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--lofi-headline-color);
+}
+
+.section-desc {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--lofi-copy-color);
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.feature-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--lofi-radius);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+
+.feature-img {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--lofi-placeholder-bg);
+}
+
+.feature-card-body {
+  padding: 18px 20px 22px;
+}
+
+.feature-icon-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lofi-copy-color);
+}
+
+.feature-card-title {
+  margin: 8px 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--lofi-headline-color);
+}
+
+.feature-card-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--lofi-copy-color);
+}
+
+.pricing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--lofi-radius);
+  background: var(--lofi-header-bg);
+}
+
+/* Shared button & link helpers used inside AuthModal and protected views */
+.btn-primary {
+  height: 43px;
+  padding: 12px 24px;
+  border-radius: var(--lofi-radius);
+  border: none;
+  background: var(--lofi-btn-primary-bg);
+  color: var(--text-inverse);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 100%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -112,24 +392,24 @@
 }
 
 .btn-secondary {
-  height: 44px;
-  padding: 0 18px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-card);
-  color: var(--text-primary);
+  height: 43px;
+  padding: 12px 24px;
+  border-radius: var(--lofi-radius);
+  border: 1px solid var(--lofi-btn-secondary-border);
+  background: var(--bg-page);
+  color: var(--lofi-headline-color);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 100%;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.15s ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: var(--bg-subtle);
+  background: var(--lofi-header-bg);
 }
 
 .btn-link {
@@ -152,7 +432,7 @@
   cursor: not-allowed;
 }
 
-/* Blurred overlay dialog (Figma: 3a, 3b, 3b-recovery-1/2, 3c, 3e). */
+/* Authentication modal backdrop and card (Figma: 3a, 3b, 3b-recovery-1/2, 3c, 3e) */
 .auth-backdrop {
   position: fixed;
   inset: 0;
@@ -170,7 +450,7 @@
   max-width: 420px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-modal);
   padding: 24px;
   position: relative;
@@ -192,7 +472,7 @@
 .icon-btn {
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--lofi-radius);
   border: 1px solid var(--border-subtle);
   background: var(--bg-page);
   color: var(--text-secondary);
@@ -203,7 +483,7 @@
 }
 
 .icon-btn:hover {
-  background: var(--bg-subtle);
+  background: var(--lofi-header-bg);
   color: var(--text-primary);
 }
 
@@ -244,7 +524,7 @@
   width: 100%;
   height: 42px;
   padding: 0 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--lofi-radius);
   border: 1px solid var(--border-strong);
   font-size: 14px;
   color: var(--text-primary);
@@ -253,7 +533,7 @@
 }
 
 .text-input:focus {
-  border-color: var(--surface-dark);
+  border-color: var(--lofi-btn-primary-bg);
 }
 
 .text-input.has-toggle {
@@ -278,17 +558,17 @@
   color: var(--danger);
   background: var(--danger-bg);
   padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--lofi-radius);
 }
 
 .info-banner {
   margin: 0 0 14px;
   font-size: 13px;
   color: var(--text-secondary);
-  background: var(--bg-subtle);
+  background: var(--lofi-header-bg);
   border: 1px solid var(--border-subtle);
   padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--lofi-radius);
 }
 
 .auth-row-between {
@@ -321,7 +601,7 @@
   gap: 8px;
 }
 
-/* 6-digit OTP input grid (Figma: 3e — OTP Verification). */
+/* 6-digit OTP verification grid (Figma: 3e) */
 .otp-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -334,13 +614,13 @@
   text-align: center;
   font-size: 18px;
   font-weight: 600;
-  border-radius: var(--radius-md);
+  border-radius: var(--lofi-radius);
   border: 1px solid var(--border-strong);
   outline: none;
 }
 
 .otp-box:focus {
-  border-color: var(--surface-dark);
+  border-color: var(--lofi-btn-primary-bg);
 }
 
 .demo-hint {
@@ -350,4 +630,31 @@
   font-size: 12px;
   color: var(--text-muted);
   line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  .landing-nav {
+    padding: 14px 16px;
+  }
+
+  .landing-links {
+    display: none;
+  }
+
+  .landing-hero {
+    padding-top: 40px;
+  }
+
+  .hero-media-frame {
+    height: 260px;
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
