@@ -8,7 +8,7 @@
   justify-content: center;
   padding: 40px 20px;
   overflow-y: auto;
-  z-index: 90;
+  z-index: 105;
   font-family: 'Geist', 'Inter', sans-serif;
 }
 
@@ -162,12 +162,6 @@
   color: #bebdc4;
 }
 
-.av-cal-day.is-blocked {
-  color: #8a8a96;
-  cursor: not-allowed;
-  background: transparent;
-}
-
 .av-cal-day.is-in-range {
   background: #e2e0e6;
   color: #18171d;
@@ -202,6 +196,7 @@
 
 /* Summary strip */
 .av-modal-summary {
+  box-sizing: border-box;
   width: 100%;
   min-height: 37px;
   padding: 10px 12px;
@@ -214,6 +209,13 @@
   font-weight: 600;
   line-height: 17px;
   color: #18171d;
+}
+
+.av-cal-day.is-blocked,
+.av-cal-day:disabled {
+  color: #8a8a96;
+  cursor: not-allowed;
+  background: transparent;
 }
 
 /* Note field */

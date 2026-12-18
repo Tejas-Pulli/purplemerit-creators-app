@@ -306,7 +306,7 @@
 
 .av-copy-btn:hover,
 .av-copy-btn.is-open {
-  color: #8a8a96;
+  color: #18171d;
   background: transparent;
 }
 
@@ -505,7 +505,7 @@
   height: 28px;
   border-radius: 8px;
   border: none;
-  background: #181710;
+  background: #18171d;
   color: #ffffff;
   display: inline-flex;
   align-items: center;

@@ -1,0 +1,124 @@
+.bk-dec-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 23, 29, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 96;
+  font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.bk-dec-modal {
+  width: 520px;
+  max-width: 100%;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bk-dec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.bk-dec-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #18171d;
+}
+
+.bk-dec-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #6c6c77;
+}
+
+.bk-dec-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bk-dec-chip {
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid #e2e0e6;
+  background: #ffffff;
+  color: #18171d;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bk-dec-chip.is-active {
+  background: #18171d;
+  border-color: #18171d;
+  color: #ffffff;
+}
+
+.bk-dec-textarea {
+  width: 100%;
+  min-height: 84px;
+  border-radius: 10px;
+  border: 1px solid #e2e0e6;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.bk-dec-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  color: #18171d;
+  cursor: pointer;
+}
+
+.bk-dec-refund-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3f2f0;
+  font-size: 12.5px;
+  color: #353241;
+}
+
+.bk-dec-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.bk-dec-cancel {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid #e2e0e6;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bk-dec-submit {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: #dc3f45;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

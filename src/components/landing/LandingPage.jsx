@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Globe, Layers, Sparkles } from 'lucide-react';
 import './landingPage.css';
 
@@ -35,8 +35,15 @@ const FEATURE_CARDS = [
   },
 ];
 
+/**
+ * Renders landing media with automatic fallback reset whenever `src` changes.
+ */
 const LandingMediaFrame = ({ src, alt, className, fallbackLabel }) => {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed) {
     return (
@@ -69,6 +76,9 @@ const LandingMediaFrame = ({ src, alt, className, fallbackLabel }) => {
   );
 };
 
+/**
+ * Public entry page. Always starts logged-out unless `currentUser` is explicitly authenticated.
+ */
 const LandingPage = ({
   onOpenAuth,
   currentUser = null,
@@ -76,20 +86,33 @@ const LandingPage = ({
   onSignOut,
   onNavigate,
 }) => {
-  const isSignedIn = Boolean(currentUser);
+  const isSignedIn = Boolean(currentUser?.id);
   const canEditProfile = Boolean(currentUser?.profileCompleted && onEditProfile);
 
-  const handleOpenAuth = () => {
-    onOpenAuth?.();
-  };
-
-  const handleGoToWorkspace = () => {
+  const navigateTo = (path) => {
     if (onNavigate) {
-      onNavigate('/workspace');
+      onNavigate(path);
       return;
     }
-    window.history.pushState({}, '', '/workspace');
+    window.history.pushState({}, '', path);
     window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+
+  const handlePrimaryAction = () => {
+    if (!isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    // Enforce onboarding/customization before entering workspace if incomplete.
+    if (!currentUser?.profileCompleted) {
+      navigateTo('/onboarding');
+      return;
+    }
+    if (!currentUser?.websiteCustomized) {
+      navigateTo('/customize');
+      return;
+    }
+    navigateTo('/workspace');
   };
 
   return (
@@ -101,18 +124,10 @@ const LandingPage = ({
         </span>
 
         <nav className="landing-links" aria-label="Primary navigation">
-          <a href="#features" className="landing-link">
-            Features
-          </a>
-          <a href="#sessions" className="landing-link">
-            Sessions
-          </a>
-          <a href="#pricing" className="landing-link">
-            Pricing
-          </a>
-          <a href="#faq" className="landing-link">
-            FAQ
-          </a>
+          <a href="#features" className="landing-link">Features</a>
+          <a href="#sessions" className="landing-link">Sessions</a>
+          <a href="#pricing" className="landing-link">Pricing</a>
+          <a href="#faq" className="landing-link">FAQ</a>
         </nav>
 
         <div className="landing-header-actions">
@@ -122,38 +137,22 @@ const LandingPage = ({
                 creators.app/{currentUser.username || 'complete-profile'}
               </span>
               {canEditProfile && (
-                <button
-                  type="button"
-                  className="header-signin-btn"
-                  onClick={onEditProfile}
-                >
+                <button type="button" className="header-signin-btn" onClick={onEditProfile}>
                   Edit Profile
                 </button>
               )}
               {onSignOut && (
-                <button
-                  type="button"
-                  className="header-join-btn"
-                  onClick={onSignOut}
-                >
+                <button type="button" className="header-join-btn" onClick={onSignOut}>
                   Sign Out
                 </button>
               )}
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className="header-signin-btn"
-                onClick={handleOpenAuth}
-              >
+              <button type="button" className="header-signin-btn" onClick={() => onOpenAuth?.()}>
                 Sign In
               </button>
-              <button
-                type="button"
-                className="header-join-btn"
-                onClick={handleOpenAuth}
-              >
+              <button type="button" className="header-join-btn" onClick={() => onOpenAuth?.()}>
                 Join as a Creator
               </button>
             </>
@@ -163,11 +162,9 @@ const LandingPage = ({
 
       <main className="landing-hero">
         <p className="landing-eyebrow">CREATOR WORKSPACE &amp; SITE</p>
-
         <h1 className="landing-title">
           Your creator website, bookings, and drops in one place
         </h1>
-
         <p className="landing-subtitle">
           Claim your link, customize your page in real time, and host paid 1:1 sessions without stitching five tools together.
         </p>
@@ -175,35 +172,21 @@ const LandingPage = ({
         <div className="landing-actions">
           {isSignedIn ? (
             <>
-              <button
-                type="button"
-                className="cta-primary-btn"
-                onClick={handleGoToWorkspace}
-              >
-                Go to Workspace
+              <button type="button" className="cta-primary-btn" onClick={handlePrimaryAction}>
+                {currentUser?.profileCompleted ? 'Go to Workspace' : 'Complete Profile'}
               </button>
               {canEditProfile && (
-                <button
-                  type="button"
-                  className="cta-secondary-btn"
-                  onClick={onEditProfile}
-                >
+                <button type="button" className="cta-secondary-btn" onClick={onEditProfile}>
                   Edit Profile
                 </button>
               )}
             </>
           ) : (
-            <button
-              type="button"
-              className="cta-primary-btn"
-              onClick={handleOpenAuth}
-            >
+            <button type="button" className="cta-primary-btn" onClick={() => onOpenAuth?.()}>
               Get Started
             </button>
           )}
-          <a href="#features" className="cta-secondary-btn">
-            Learn More
-          </a>
+          <a href="#features" className="cta-secondary-btn">Learn More</a>
         </div>
 
         <div className="hero-media-frame">
@@ -259,18 +242,23 @@ const LandingPage = ({
             <h2 className="section-title" style={{ fontSize: '1.5rem' }}>
               Claim your handle and set up your creator profile
             </h2>
-            <p className="section-desc" id="faq" style={{ marginTop: 6, fontSize: 14 }}>
-              Sign in or create a new account with email or mobile verification to open your workspace.
+            <p className="section-desc" style={{ marginTop: 6, fontSize: 14 }}>
+              Sign in or create a new account with email or mobile OTP verification to open your workspace.
             </p>
           </div>
 
-          <button
-            type="button"
-            className="cta-primary-btn"
-            onClick={isSignedIn ? handleGoToWorkspace : handleOpenAuth}
-          >
+          <button type="button" className="cta-primary-btn" onClick={handlePrimaryAction}>
             {isSignedIn ? 'Open Workspace' : 'Join as a Creator'}
           </button>
+        </div>
+      </section>
+
+      <section id="faq" className="landing-section" style={{ paddingTop: 0 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <h2 className="section-title" style={{ fontSize: '1.25rem' }}>Quick FAQ</h2>
+          <p className="section-desc" style={{ fontSize: 14 }}>
+            Nothing goes live until you verify your account, complete your profile, and share your link.
+          </p>
         </div>
       </section>
     </div>

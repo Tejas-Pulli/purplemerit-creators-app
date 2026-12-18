@@ -20,32 +20,36 @@ const NAV_SECTIONS = [
   {
     label: 'OVERVIEW',
     items: [
-      { id: 'home', label: 'Home', icon: Home, active: false },
-      { id: 'bookings', label: 'Bookings', icon: CalendarCheck2, active: true },
-      { id: 'messages', label: 'Messages', icon: MessageSquare, active: false },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3, active: false },
+      { id: 'home', label: 'Home', icon: Home },
+      { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
+      { id: 'messages', label: 'Messages', icon: MessageSquare },
+      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     ],
   },
   {
     label: 'MAIN',
     items: [
-      { id: 'brands', label: 'Brands & Work', icon: Briefcase, badge: '3', active: false },
-      { id: 'dm-automation', label: 'DM Automation', icon: Zap, active: false },
-      { id: 'scheduling', label: 'Scheduling Posts', icon: Send, active: false },
+      { id: 'brands', label: 'Brands & Work', icon: Briefcase },
+      { id: 'dm-automation', label: 'DM Automation', icon: Zap },
+      { id: 'scheduling', label: 'Scheduling Posts', icon: Send },
     ],
   },
   {
     label: 'MORE',
     items: [
-      { id: 'wallet', label: 'Wallet & Earnings', icon: Coins, active: false },
-      { id: 'learn', label: 'Learn & Earn', icon: GraduationCap, active: false },
+      { id: 'wallet', label: 'Wallet & Earnings', icon: Coins },
+      { id: 'learn', label: 'Learn & Earn', icon: GraduationCap },
     ],
   },
 ];
 
+/**
+ * Authenticated workspace sidebar. Accepts optional dynamic `badges` so counts never drift.
+ */
 const WorkspaceSidebar = ({
   user,
   activeSection = 'bookings',
+  badges = {},
   onSelectSection,
   onOpenCustomize,
   onEditProfile,
@@ -54,8 +58,7 @@ const WorkspaceSidebar = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const footerRef = useRef(null);
 
-  const fullName =
-    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Creator';
+  const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Creator';
   const initials =
     fullName
       .split(' ')
@@ -66,19 +69,12 @@ const WorkspaceSidebar = ({
 
   useEffect(() => {
     if (!accountMenuOpen) return;
-
     const handlePointerDown = (e) => {
-      if (footerRef.current && !footerRef.current.contains(e.target)) {
-        setAccountMenuOpen(false);
-      }
+      if (footerRef.current && !footerRef.current.contains(e.target)) setAccountMenuOpen(false);
     };
-
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setAccountMenuOpen(false);
-      }
+      if (e.key === 'Escape') setAccountMenuOpen(false);
     };
-
     window.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -104,9 +100,7 @@ const WorkspaceSidebar = ({
         >
           <span className="ws-site-left">
             <span className="ws-site-badge">{initials}</span>
-            <span className="ws-site-url">
-              creators.app/{user?.username || 'creator'}
-            </span>
+            <span className="ws-site-url">creators.app/{user?.username || 'creator'}</span>
           </span>
           <ChevronRight size={14} color="#6c6c77" />
         </button>
@@ -118,22 +112,21 @@ const WorkspaceSidebar = ({
           <nav className="ws-nav-group" aria-label={section.label}>
             {section.items.map((item) => {
               const Icon = item.icon;
-              const isCurrent = item.id === activeSection && item.active;
+              const isCurrent = item.id === activeSection;
+              const badge = badges[item.id];
               return (
                 <button
                   key={item.id}
                   type="button"
                   className={`ws-nav-item ${isCurrent ? 'is-active' : 'is-idle'}`}
                   aria-current={isCurrent ? 'page' : undefined}
-                  onClick={() => onSelectSection?.(item.id, Boolean(item.active))}
+                  onClick={() => onSelectSection?.(item.id, isCurrent)}
                 >
                   <span className="ws-nav-left">
                     <Icon size={15} strokeWidth={1.8} />
                     <span>{item.label}</span>
                   </span>
-                  {item.badge && (
-                    <span className="ws-nav-badge">{item.badge}</span>
-                  )}
+                  {badge ? <span className="ws-nav-badge">{badge}</span> : null}
                 </button>
               );
             })}
@@ -181,19 +174,11 @@ const WorkspaceSidebar = ({
         >
           <span className="ws-user-main">
             <span className="ws-user-avatar">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt={fullName} />
-              ) : (
-                initials
-              )}
+              {user?.avatarUrl ? <img src={user.avatarUrl} alt={fullName} /> : initials}
             </span>
             <span className="ws-user-meta">
-              <span className="ws-user-name" style={{ display: 'block' }}>
-                {fullName}
-              </span>
-              <span className="ws-user-email" style={{ display: 'block' }}>
-                {user?.email || user?.phone}
-              </span>
+              <span className="ws-user-name">{fullName}</span>
+              <span className="ws-user-email">{user?.email || user?.phone || ''}</span>
             </span>
           </span>
           <span className="ws-chevrons" aria-hidden="true">

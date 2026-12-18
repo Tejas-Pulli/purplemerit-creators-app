@@ -1,0 +1,253 @@
+.rd-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 23, 29, 0.32);
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rd-panel,
+.rd-panel * {
+  box-sizing: border-box;
+  font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.rd-panel {
+  width: 500px;
+  max-width: 100vw;
+  height: 100vh;
+  background: #ffffff;
+  border-radius: 16px 0 0 16px;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.16);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+}
+
+.rd-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+}
+
+.rd-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  background: #f5f6f9;
+  color: #353241;
+  font-size: 20px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rd-head-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rd-name {
+  margin: 0;
+  font-size: 19px;
+  line-height: 25px;
+  font-weight: 600;
+  color: #18171d;
+}
+
+.rd-handle {
+  font-size: 13px;
+  line-height: 17px;
+  color: #5f5f69;
+}
+
+.rd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.rd-chip-neutral {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f5f6f9;
+  color: #353241;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.rd-chip-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #b06810;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.rd-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: #5f5f69;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rd-close:hover {
+  background: #f5f6f9;
+  color: #18171d;
+}
+
+.rd-divider {
+  width: 100%;
+  height: 1px;
+  background: #e2e0e6;
+  flex-shrink: 0;
+}
+
+.rd-details {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rd-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rd-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f5f6f9;
+  color: #353241;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rd-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rd-row-label {
+  font-size: 12px;
+  line-height: 16px;
+  color: #5f5f69;
+}
+
+.rd-row-value {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: #18171d;
+}
+
+.rd-row-sub {
+  font-size: 12px;
+  line-height: 17px;
+  color: #8a8a96;
+}
+
+.rd-message-card {
+  width: 100%;
+  background: #f5f6f9;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rd-message-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #5f5f69;
+}
+
+.rd-message-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: #353241;
+}
+
+.rd-spacer {
+  flex: 1;
+  min-height: 16px;
+}
+
+.rd-footer {
+  width: 100%;
+  padding-top: 16px;
+  border-top: 1px solid #e2e0e6;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rd-decline-btn {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #d94848;
+  background: #ffffff;
+  color: #d94848;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.rd-decline-btn:hover {
+  background: #fff5f5;
+}
+
+.rd-accept-btn {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: none;
+  background: #18171d;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.rd-accept-btn:hover {
+  background: #2b2933;
+}

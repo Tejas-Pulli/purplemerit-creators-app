@@ -13,7 +13,10 @@ import { creatorsStorage } from '../../storage/creatorsStorage';
 import AddUnavailableModal from './AddUnavailableModal';
 import UnsavedChangesModal from './UnsavedChangesModal';
 import AvailabilityToast from './AvailabilityToast';
+import { parseTimeToMinutes } from './availabilityRules';
 import './availability.css';
+
+export { checkBookingSlotConflict } from './availabilityRules';
 
 const TIME_OPTIONS = [
     '7:00 AM',
@@ -63,15 +66,6 @@ const DEFAULT_RULES = {
     breakMinutes: '15 min',
     noticeHours: '24 hours',
     bookAhead: '30 days ahead',
-};
-
-const parseTimeToMinutes = (label) => {
-    const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(label.trim());
-    if (!match) return 0;
-    let hours = Number(match[1]) % 12;
-    const minutes = Number(match[2]);
-    if (match[3].toUpperCase() === 'PM') hours += 12;
-    return hours * 60 + minutes;
 };
 
 const isTimeInSlots = (label, slots) => {
@@ -124,6 +118,7 @@ const formatShortDayList = (dayNames) => {
 
 const AvailabilityPage = ({
     user,
+    initialTab = 'availability',
     onBack,
     onSwitchToPricing,
     onOpenCustomize,
@@ -137,27 +132,26 @@ const AvailabilityPage = ({
     const [rules, setRules] = useState(DEFAULT_RULES);
     const [isDirty, setIsDirty] = useState(false);
 
-    // Single green AvailabilityToast state: { message: string, variant: 'success' | 'saving' } | null
     const [toast, setToast] = useState(null);
     const toastTimerRef = useRef(null);
 
-    // Unsaved changes guard: null | { reason: 'leave' | 'tab' }
     const [pendingExit, setPendingExit] = useState(null);
-
-    // Inline draft slot per day: { day, start, end, picking: 'start' | 'end' | null }
     const [draftSlot, setDraftSlot] = useState(null);
     const draftRef = useRef(null);
 
-    // Copy hours popover: { sourceDay: string, selectedTargets: string[] } | null
     const [copyPopover, setCopyPopover] = useState(null);
     const copyRef = useRef(null);
 
-    // Timezone dropdown
     const [tzOpen, setTzOpen] = useState(false);
     const tzRef = useRef(null);
 
-    // Add unavailable days modal state
     const [modalOpen, setModalOpen] = useState(false);
+
+    const [activeTab, setActiveTab] = useState(initialTab);
+
+    useEffect(() => {
+        setActiveTab(initialTab);
+    }, [initialTab]);
 
     const upcomingCalls = useMemo(
         () => creatorsStorage.getUpcomingCalls?.() || [],
@@ -220,6 +214,7 @@ const AvailabilityPage = ({
 
     const runNavigation = (reason) => {
         if (reason === 'tab') {
+            setActiveTab('pricing');
             onSwitchToPricing?.();
         } else {
             onBack?.();
@@ -247,8 +242,10 @@ const AvailabilityPage = ({
     const persistAvailability = () => {
         creatorsStorage.saveAvailability(days);
         creatorsStorage.saveUnavailableDays(unavailableRanges);
+        window.dispatchEvent(new Event('creators:bookings-updated'));
         setIsDirty(false);
         showToast('Changes saved · Your booking page is updated', 'success');
+        onNotify?.('Availability updated');
     };
 
     const handleSaveAndExit = () => {
@@ -444,12 +441,12 @@ const AvailabilityPage = ({
     const activeCopySig = activeCopySource ? serializeSlots(activeCopySource) : '';
     const sameHoursDays = copyPopover
         ? days
-              .filter(
-                  (d) =>
-                      d.day !== copyPopover.sourceDay &&
-                      serializeSlots(d) === activeCopySig
-              )
-              .map((d) => d.day)
+            .filter(
+                (d) =>
+                    d.day !== copyPopover.sourceDay &&
+                    serializeSlots(d) === activeCopySig
+            )
+            .map((d) => d.day)
         : [];
     const selectedCopyCount = copyPopover?.selectedTargets.length || 0;
     const copySubmitLabel =
@@ -527,432 +524,444 @@ const AvailabilityPage = ({
                 </div>
             </div>
 
-            {onSwitchToPricing && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                        type="button"
-                        className="av-slot-pill"
-                        style={{ background: '#18171D', color: '#FFFFFF', borderColor: '#18171D' }}
-                    >
-                        Availability
-                    </button>
-                    <button
-                        type="button"
-                        className="av-slot-pill"
-                        onClick={() => requestNavigation('tab')}
-                    >
-                        Pricing
-                    </button>
-                </div>
-            )}
+            <div className="bk-pill-toggle" role="tablist" aria-label="Availability and Pricing">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'availability'}
+                    className={`bk-pill-btn ${activeTab === 'availability' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('availability')}
+                >
+                    Availability
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'pricing'}
+                    className={`bk-pill-btn ${activeTab === 'pricing' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('pricing')}
+                >
+                    Pricing
+                </button>
+            </div>
 
-            <div className="av-grid">
-                <section className="av-card" aria-label="Weekly hours">
-                    <h2 className="av-card-title">Weekly hours</h2>
-                    <p className="av-card-desc">
-                        Set when you’re free. Fans and brands book from these hours — you approve every request. Brand calls follow your AI agent’s hours while it’s on.
+            {activeTab === 'pricing' ? (
+                <section className="bk-pricing-stub" aria-label="Pricing under development">
+                    <span className="bk-pricing-badge">Under development</span>
+                    <h2 style={{ margin: '12px 0 6px', fontSize: 20, fontWeight: 600, color: '#18171D' }}>
+                        Call Pricing &amp; Packages
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 14, color: '#5F5F69', maxWidth: 460, marginInline: 'auto' }}>
+                        Custom video/voice rates, bundle tiers, and brand negotiation rules are yet to be developed.
                     </p>
+                </section>
+            ) : (
+                <div className="av-grid">
+                    <section className="av-card" aria-label="Weekly hours">
+                        <h2 className="av-card-title">Weekly hours</h2>
+                        <p className="av-card-desc">
+                            Set when you’re free. Fans and brands book from these hours — you approve every request. Brand calls follow your AI agent’s hours while it’s on.
+                        </p>
 
-                    <div className="av-days-list">
-                        {days.map((dayObj) => {
-                            const daySlots = dayObj.slots || [];
-                            const isDraftHere = draftSlot?.day === dayObj.day;
-                            const isCopyOpenHere = copyPopover?.sourceDay === dayObj.day;
+                        <div className="av-days-list">
+                            {days.map((dayObj) => {
+                                const daySlots = dayObj.slots || [];
+                                const isDraftHere = draftSlot?.day === dayObj.day;
+                                const isCopyOpenHere = copyPopover?.sourceDay === dayObj.day;
 
-                            return (
-                                <div className="av-day-row" key={dayObj.day}>
-                                    <label className="av-day-toggle">
-                                        <input
-                                            type="checkbox"
-                                            checked={dayObj.enabled}
-                                            onChange={() => toggleDay(dayObj.day)}
-                                        />
-                                        <span>{dayObj.day}</span>
-                                    </label>
+                                return (
+                                    <div className="av-day-row" key={dayObj.day}>
+                                        <label className="av-day-toggle">
+                                            <input
+                                                type="checkbox"
+                                                checked={dayObj.enabled}
+                                                onChange={() => toggleDay(dayObj.day)}
+                                            />
+                                            <span>{dayObj.day}</span>
+                                        </label>
 
-                                    <div className="av-slots-wrap">
-                                        {dayObj.enabled ? (
-                                            <>
-                                                {daySlots.map((slot) => (
-                                                    <div key={slot.id} className="av-slot-pill">
-                                                        <span>
-                                                            {slot.start} – {slot.end}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            className="av-slot-remove"
-                                                            aria-label={`Remove ${slot.start} – ${slot.end}`}
-                                                            onClick={() => removeSlot(dayObj.day, slot.id)}
-                                                        >
-                                                            <X size={12} />
-                                                        </button>
-                                                    </div>
-                                                ))}
-
-                                                {!isDraftHere && (
-                                                    <button
-                                                        type="button"
-                                                        className="av-add-slot-btn"
-                                                        aria-label={`Add slot on ${dayObj.day}`}
-                                                        onClick={() => openDraftForDay(dayObj.day)}
-                                                    >
-                                                        <Plus size={13} />
-                                                    </button>
-                                                )}
-
-                                                {isDraftHere && (
-                                                    <div className="av-draft-block" ref={draftRef}>
-                                                        <button
-                                                            type="button"
-                                                            className="av-draft-trigger"
-                                                            onClick={() =>
-                                                                setDraftSlot((prev) => ({
-                                                                    ...prev,
-                                                                    picking: prev.picking === 'start' ? null : 'start',
-                                                                }))
-                                                            }
-                                                        >
-                                                            <span>{draftSlot.start}</span>
-                                                            <ChevronDown size={12} />
-                                                        </button>
-
-                                                        <span style={{ fontSize: 12, color: '#6c6c77' }}>–</span>
-
-                                                        <button
-                                                            type="button"
-                                                            className="av-draft-trigger"
-                                                            onClick={() =>
-                                                                setDraftSlot((prev) => ({
-                                                                    ...prev,
-                                                                    picking: prev.picking === 'end' ? null : 'end',
-                                                                }))
-                                                            }
-                                                        >
-                                                            <span>{draftSlot.end}</span>
-                                                            <ChevronDown size={12} />
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="av-draft-confirm"
-                                                            aria-label="Confirm time slot"
-                                                            onClick={confirmDraftSlot}
-                                                        >
-                                                            <Check size={13} />
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="av-draft-cancel"
-                                                            aria-label="Cancel time slot"
-                                                            onClick={() => setDraftSlot(null)}
-                                                        >
-                                                            <X size={13} />
-                                                        </button>
-
-                                                        {draftSlot.picking && (
-                                                            <div className="av-time-popover" role="listbox">
-                                                                <div className="av-time-options-scroll">
-                                                                    {TIME_OPTIONS.map((t) => {
-                                                                        const activeValue =
-                                                                            draftSlot.picking === 'start'
-                                                                                ? draftSlot.start
-                                                                                : draftSlot.end;
-                                                                        const selected = activeValue === t;
-                                                                        const inUse = !selected && isTimeInSlots(t, daySlots);
-                                                                        const invalidEnd =
-                                                                            draftSlot.picking === 'end' &&
-                                                                            parseTimeToMinutes(t) <=
-                                                                                parseTimeToMinutes(draftSlot.start);
-                                                                        const disabled = inUse || invalidEnd;
-
-                                                                        return (
-                                                                            <button
-                                                                                key={t}
-                                                                                type="button"
-                                                                                role="option"
-                                                                                aria-selected={selected}
-                                                                                disabled={disabled}
-                                                                                className={`av-time-opt ${selected ? 'is-selected' : ''}`}
-                                                                                onClick={() =>
-                                                                                    setDraftSlot((prev) => {
-                                                                                        if (!prev) return null;
-                                                                                        if (prev.picking === 'start') {
-                                                                                            const nextStartMin = parseTimeToMinutes(t);
-                                                                                            const nextEnd =
-                                                                                                parseTimeToMinutes(prev.end) <= nextStartMin
-                                                                                                    ? TIME_OPTIONS.find(
-                                                                                                          (opt) =>
-                                                                                                              parseTimeToMinutes(opt) >
-                                                                                                              nextStartMin
-                                                                                                      ) || prev.end
-                                                                                                    : prev.end;
-                                                                                            return {
-                                                                                                ...prev,
-                                                                                                start: t,
-                                                                                                end: nextEnd,
-                                                                                                picking: null,
-                                                                                            };
-                                                                                        }
-                                                                                        return { ...prev, end: t, picking: null };
-                                                                                    })
-                                                                                }
-                                                                            >
-                                                                                <span>{t}</span>
-                                                                                {inUse ? (
-                                                                                    <span className="av-time-in-use">In use</span>
-                                                                                ) : selected ? (
-                                                                                    <Check size={12} color="#18171D" strokeWidth={2.2} />
-                                                                                ) : null}
-                                                                            </button>
-                                                                        );
-                                                                    })}
-                                                                </div>
-
-                                                                <div className="av-time-popover-divider" />
-                                                                <div className="av-time-popover-note">
-                                                                    Times already in your hours are greyed out.
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </>
-                                        ) : (
-                                            <span className="av-unavailable-label">Unavailable</span>
-                                        )}
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        className={`av-copy-btn ${isCopyOpenHere ? 'is-open' : ''}`}
-                                        onClick={() => openCopyPopover(dayObj.day)}
-                                    >
-                                        Copy
-                                    </button>
-
-                                    {isCopyOpenHere && (
-                                        <div className="av-copy-popover" ref={copyRef} role="dialog">
-                                            <div className="av-copy-title">
-                                                Copy {dayObj.day}’s hours to
-                                            </div>
-                                            <div className="av-copy-summary">
-                                                {formatSlotsSummary(dayObj)}
-                                            </div>
-
-                                            {sameHoursDays.length > 0 && (
-                                                <div className="av-copy-note">
-                                                    {formatShortDayList(sameHoursDays)} already have these hours — nothing to copy there.
-                                                </div>
-                                            )}
-
-                                            <div className="av-copy-list">
-                                                {days
-                                                    .filter((target) => target.day !== dayObj.day)
-                                                    .map((target) => {
-                                                        const isSame = serializeSlots(target) === activeCopySig;
-                                                        const isChecked =
-                                                            !isSame &&
-                                                            copyPopover.selectedTargets.includes(target.day);
-                                                        const turnsOn = !target.enabled && dayObj.enabled;
-
-                                                        return (
+                                        <div className="av-slots-wrap">
+                                            {dayObj.enabled ? (
+                                                <>
+                                                    {daySlots.map((slot) => (
+                                                        <div key={slot.id} className="av-slot-pill">
+                                                            <span>
+                                                                {slot.start} – {slot.end}
+                                                            </span>
                                                             <button
-                                                                key={target.day}
                                                                 type="button"
-                                                                disabled={isSame}
-                                                                className="av-copy-opt"
-                                                                onClick={() => toggleCopyTarget(target.day)}
+                                                                className="av-slot-remove"
+                                                                aria-label={`Remove ${slot.start} – ${slot.end}`}
+                                                                onClick={() => removeSlot(dayObj.day, slot.id)}
                                                             >
-                                                                <span
-                                                                    className={`av-copy-cb ${
-                                                                        isSame
+                                                                <X size={12} />
+                                                            </button>
+                                                        </div>
+                                                    ))}
+
+                                                    {!isDraftHere && (
+                                                        <button
+                                                            type="button"
+                                                            className="av-add-slot-btn"
+                                                            aria-label={`Add slot on ${dayObj.day}`}
+                                                            onClick={() => openDraftForDay(dayObj.day)}
+                                                        >
+                                                            <Plus size={13} />
+                                                        </button>
+                                                    )}
+
+                                                    {isDraftHere && (
+                                                        <div className="av-draft-block" ref={draftRef}>
+                                                            <button
+                                                                type="button"
+                                                                className="av-draft-trigger"
+                                                                onClick={() =>
+                                                                    setDraftSlot((prev) => ({
+                                                                        ...prev,
+                                                                        picking: prev.picking === 'start' ? null : 'start',
+                                                                    }))
+                                                                }
+                                                            >
+                                                                <span>{draftSlot.start}</span>
+                                                                <ChevronDown size={12} />
+                                                            </button>
+
+                                                            <span style={{ fontSize: 12, color: '#6c6c77' }}>–</span>
+
+                                                            <button
+                                                                type="button"
+                                                                className="av-draft-trigger"
+                                                                onClick={() =>
+                                                                    setDraftSlot((prev) => ({
+                                                                        ...prev,
+                                                                        picking: prev.picking === 'end' ? null : 'end',
+                                                                    }))
+                                                                }
+                                                            >
+                                                                <span>{draftSlot.end}</span>
+                                                                <ChevronDown size={12} />
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="av-draft-confirm"
+                                                                aria-label="Confirm time slot"
+                                                                onClick={confirmDraftSlot}
+                                                            >
+                                                                <Check size={13} />
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="av-draft-cancel"
+                                                                aria-label="Cancel time slot"
+                                                                onClick={() => setDraftSlot(null)}
+                                                            >
+                                                                <X size={13} />
+                                                            </button>
+
+                                                            {draftSlot.picking && (
+                                                                <div className="av-time-popover" role="listbox">
+                                                                    <div className="av-time-options-scroll">
+                                                                        {TIME_OPTIONS.map((t) => {
+                                                                            const activeValue =
+                                                                                draftSlot.picking === 'start'
+                                                                                    ? draftSlot.start
+                                                                                    : draftSlot.end;
+                                                                            const selected = activeValue === t;
+                                                                            const inUse = !selected && isTimeInSlots(t, daySlots);
+                                                                            const invalidEnd =
+                                                                                draftSlot.picking === 'end' &&
+                                                                                parseTimeToMinutes(t) <=
+                                                                                parseTimeToMinutes(draftSlot.start);
+                                                                            const disabled = inUse || invalidEnd;
+
+                                                                            return (
+                                                                                <button
+                                                                                    key={t}
+                                                                                    type="button"
+                                                                                    role="option"
+                                                                                    aria-selected={selected}
+                                                                                    disabled={disabled}
+                                                                                    className={`av-time-opt ${selected ? 'is-selected' : ''}`}
+                                                                                    onClick={() =>
+                                                                                        setDraftSlot((prev) => {
+                                                                                            if (!prev) return null;
+                                                                                            if (prev.picking === 'start') {
+                                                                                                const nextStartMin = parseTimeToMinutes(t);
+                                                                                                const nextEnd =
+                                                                                                    parseTimeToMinutes(prev.end) <= nextStartMin
+                                                                                                        ? TIME_OPTIONS.find(
+                                                                                                            (opt) =>
+                                                                                                                parseTimeToMinutes(opt) >
+                                                                                                                nextStartMin
+                                                                                                        ) || prev.end
+                                                                                                        : prev.end;
+                                                                                                return {
+                                                                                                    ...prev,
+                                                                                                    start: t,
+                                                                                                    end: nextEnd,
+                                                                                                    picking: null,
+                                                                                                };
+                                                                                            }
+                                                                                            return { ...prev, end: t, picking: null };
+                                                                                        })
+                                                                                    }
+                                                                                >
+                                                                                    <span>{t}</span>
+                                                                                    {inUse ? (
+                                                                                        <span className="av-time-in-use">In use</span>
+                                                                                    ) : selected ? (
+                                                                                        <Check size={12} color="#18171D" strokeWidth={2.2} />
+                                                                                    ) : null}
+                                                                                </button>
+                                                                            );
+                                                                        })}
+                                                                    </div>
+
+                                                                    <div className="av-time-popover-divider" />
+                                                                    <div className="av-time-popover-note">
+                                                                        Times already in your hours are greyed out.
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            ) : (
+                                                <span className="av-unavailable-label">Unavailable</span>
+                                            )}
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            className={`av-copy-btn ${isCopyOpenHere ? 'is-open' : ''}`}
+                                            onClick={() => openCopyPopover(dayObj.day)}
+                                        >
+                                            Copy
+                                        </button>
+
+                                        {isCopyOpenHere && (
+                                            <div className="av-copy-popover" ref={copyRef} role="dialog">
+                                                <div className="av-copy-title">
+                                                    Copy {dayObj.day}’s hours to
+                                                </div>
+                                                <div className="av-copy-summary">
+                                                    {formatSlotsSummary(dayObj)}
+                                                </div>
+
+                                                {sameHoursDays.length > 0 && (
+                                                    <div className="av-copy-note">
+                                                        {formatShortDayList(sameHoursDays)} already have these hours — nothing to copy there.
+                                                    </div>
+                                                )}
+
+                                                <div className="av-copy-list">
+                                                    {days
+                                                        .filter((target) => target.day !== dayObj.day)
+                                                        .map((target) => {
+                                                            const isSame = serializeSlots(target) === activeCopySig;
+                                                            const isChecked =
+                                                                !isSame &&
+                                                                copyPopover.selectedTargets.includes(target.day);
+                                                            const turnsOn = !target.enabled && dayObj.enabled;
+
+                                                            return (
+                                                                <button
+                                                                    key={target.day}
+                                                                    type="button"
+                                                                    disabled={isSame}
+                                                                    className="av-copy-opt"
+                                                                    onClick={() => toggleCopyTarget(target.day)}
+                                                                >
+                                                                    <span
+                                                                        className={`av-copy-cb ${isSame
                                                                             ? 'is-same'
                                                                             : isChecked
-                                                                            ? 'is-checked'
-                                                                            : ''
-                                                                    }`}
-                                                                >
-                                                                    {(isChecked || isSame) && (
-                                                                        <Check size={12} strokeWidth={2.5} />
-                                                                    )}
-                                                                </span>
-                                                                <span
-                                                                    className={`av-copy-day-name ${
-                                                                        isSame ? 'is-same' : ''
-                                                                    }`}
-                                                                >
-                                                                    {target.day}
-                                                                </span>
-                                                                {isSame ? (
-                                                                    <span className="av-copy-tag">Same hours</span>
-                                                                ) : turnsOn ? (
-                                                                    <span className="av-copy-tag">Turns it on</span>
-                                                                ) : null}
-                                                            </button>
-                                                        );
-                                                    })}
+                                                                                ? 'is-checked'
+                                                                                : ''
+                                                                            }`}
+                                                                    >
+                                                                        {(isChecked || isSame) && (
+                                                                            <Check size={12} strokeWidth={2.5} />
+                                                                        )}
+                                                                    </span>
+                                                                    <span
+                                                                        className={`av-copy-day-name ${isSame ? 'is-same' : ''
+                                                                            }`}
+                                                                    >
+                                                                        {target.day}
+                                                                    </span>
+                                                                    {isSame ? (
+                                                                        <span className="av-copy-tag">Same hours</span>
+                                                                    ) : turnsOn ? (
+                                                                        <span className="av-copy-tag">Turns it on</span>
+                                                                    ) : null}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                </div>
+
+                                                <p className="av-copy-footnote">
+                                                    Replaces the hours on the days you pick.
+                                                </p>
+
+                                                <div className="av-copy-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="av-copy-cancel"
+                                                        onClick={() => setCopyPopover(null)}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="av-copy-submit"
+                                                        disabled={selectedCopyCount === 0}
+                                                        onClick={applyCopyPopover}
+                                                    >
+                                                        {copySubmitLabel}
+                                                    </button>
+                                                </div>
                                             </div>
-
-                                            <p className="av-copy-footnote">
-                                                Replaces the hours on the days you pick.
-                                            </p>
-
-                                            <div className="av-copy-actions">
-                                                <button
-                                                    type="button"
-                                                    className="av-copy-cancel"
-                                                    onClick={() => setCopyPopover(null)}
-                                                >
-                                                    Cancel
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="av-copy-submit"
-                                                    disabled={selectedCopyCount === 0}
-                                                    onClick={applyCopyPopover}
-                                                >
-                                                    {copySubmitLabel}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    <div className="av-note-banner">
-                        <Info size={16} style={{ flexShrink: 0 }} />
-                        <span>
-                            Changes to your hours only apply to new bookings — calls already booked won’t change. Every request needs your approval, and unanswered requests expire after 48h or 2h before the call.
-                        </span>
-                    </div>
-                </section>
-
-                <div className="av-side-stack">
-                    <section className="av-card" aria-label="Unavailable days">
-                        <h2 className="av-card-title">Unavailable days</h2>
-                        <p className="av-card-desc">
-                            No one can book you on these days. If your AI agent is on, it still takes brand calls.
-                        </p>
-
-                        {unavailableRanges.map((item) => (
-                            <div
-                                className={`av-unavail-item ${recentRangeId === item.id ? 'is-recent' : ''}`}
-                                key={item.id}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-                                    <div className="av-unavail-date">
-                                        <span>OCT</span>
-                                        <strong>
-                                            {item.startDate.slice(-2)}–{item.endDate.slice(-2)}
-                                        </strong>
+                                        )}
                                     </div>
-                                    <div className="av-unavail-meta">
-                                        <div className="av-unavail-title">{item.note}</div>
-                                        <div className="av-unavail-sub">Unavailable all day</div>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="av-slot-remove"
-                                    aria-label={`Remove ${item.note}`}
-                                    onClick={() => handleRemoveUnavailable(item.id)}
-                                >
-                                    <X size={14} />
-                                </button>
-                            </div>
-                        ))}
+                                );
+                            })}
+                        </div>
 
-                        <button
-                            type="button"
-                            className="av-outline-btn"
-                            onClick={() => setModalOpen(true)}
-                        >
-                            Add unavailable days
-                        </button>
+                        <div className="av-note-banner">
+                            <Info size={16} style={{ flexShrink: 0 }} />
+                            <span>
+                                Changes to your hours only apply to new bookings — calls already booked won’t change. Every request needs your approval, and unanswered requests expire after 48h or 2h before the call.
+                            </span>
+                        </div>
                     </section>
 
-                    <section className="av-card" aria-label="Booking rules">
-                        <h2 className="av-card-title">Booking rules</h2>
-                        <p className="av-card-desc">
-                            Recommended settings — most creators keep these.
-                        </p>
+                    <div className="av-side-stack">
+                        <section className="av-card" aria-label="Unavailable days">
+                            <h2 className="av-card-title">Unavailable days</h2>
+                            <p className="av-card-desc">
+                                No one can book you on these days. If your AI agent is on, it still takes brand calls.
+                            </p>
 
-                        <div className="av-rules-list">
-                            <label className="av-rule-row">
-                                <span>Break between calls</span>
-                                <select
-                                    value={rules.breakMinutes}
-                                    onChange={(e) => {
-                                        setRules((r) => ({ ...r, breakMinutes: e.target.value }));
-                                        markDirty();
-                                    }}
+                            {unavailableRanges.map((item) => (
+                                <div
+                                    className={`av-unavail-item ${recentRangeId === item.id ? 'is-recent' : ''}`}
+                                    key={item.id}
                                 >
-                                    <option value="0 min">0 min</option>
-                                    <option value="15 min">15 min</option>
-                                    <option value="30 min">30 min</option>
-                                </select>
-                            </label>
-
-                            <label className="av-rule-row">
-                                <span>Notice before a booking</span>
-                                <select
-                                    value={rules.noticeHours}
-                                    onChange={(e) => {
-                                        setRules((r) => ({ ...r, noticeHours: e.target.value }));
-                                        markDirty();
-                                    }}
-                                >
-                                    <option value="12 hours">12 hours</option>
-                                    <option value="24 hours">24 hours</option>
-                                    <option value="48 hours">48 hours</option>
-                                </select>
-                            </label>
-
-                            <label className="av-rule-row">
-                                <span>Book up to</span>
-                                <select
-                                    value={rules.bookAhead}
-                                    onChange={(e) => {
-                                        setRules((r) => ({ ...r, bookAhead: e.target.value }));
-                                        markDirty();
-                                    }}
-                                >
-                                    <option value="14 days ahead">14 days ahead</option>
-                                    <option value="30 days ahead">30 days ahead</option>
-                                    <option value="60 days ahead">60 days ahead</option>
-                                </select>
-                            </label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                                        <div className="av-unavail-date">
+                                            <span>OCT</span>
+                                            <strong>
+                                                {item.startDate.slice(-2)}–{item.endDate.slice(-2)}
+                                            </strong>
+                                        </div>
+                                        <div className="av-unavail-meta">
+                                            <div className="av-unavail-title">{item.note}</div>
+                                            <div className="av-unavail-sub">Unavailable all day</div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="av-slot-remove"
+                                        aria-label={`Remove ${item.note}`}
+                                        onClick={() => handleRemoveUnavailable(item.id)}
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </div>
+                            ))}
 
                             <button
                                 type="button"
-                                className="av-reset-btn"
-                                onClick={() => {
-                                    setRules(DEFAULT_RULES);
-                                    markDirty();
-                                }}
+                                className="av-outline-btn"
+                                onClick={() => setModalOpen(true)}
                             >
-                                Reset to recommended
+                                Add unavailable days
                             </button>
-                        </div>
-                    </section>
+                        </section>
 
-                    <section className="av-card" aria-label="Barter collaborations">
-                        <h2 className="av-card-title">Barter collaborations</h2>
-                        <p className="av-card-desc">
-                            Whether brands can offer you a product-exchange deal instead of a paid one — based on your Instagram follower count.
-                        </p>
-                        <div className="av-barter-bullet">
-                            • <strong>Available to you</strong> — under 10,000 Instagram followers.
-                        </div>
-                        <p className="av-barter-foot">
-                            AI never takes a barter call, even if your AI agent is on. You’ll handle those yourself.
-                        </p>
-                    </section>
+                        <section className="av-card" aria-label="Booking rules">
+                            <h2 className="av-card-title">Booking rules</h2>
+                            <p className="av-card-desc">
+                                Recommended settings — most creators keep these.
+                            </p>
+
+                            <div className="av-rules-list">
+                                <label className="av-rule-row">
+                                    <span>Break between calls</span>
+                                    <select
+                                        value={rules.breakMinutes}
+                                        onChange={(e) => {
+                                            setRules((r) => ({ ...r, breakMinutes: e.target.value }));
+                                            markDirty();
+                                        }}
+                                    >
+                                        <option value="0 min">0 min</option>
+                                        <option value="15 min">15 min</option>
+                                        <option value="30 min">30 min</option>
+                                    </select>
+                                </label>
+
+                                <label className="av-rule-row">
+                                    <span>Notice before a booking</span>
+                                    <select
+                                        value={rules.noticeHours}
+                                        onChange={(e) => {
+                                            setRules((r) => ({ ...r, noticeHours: e.target.value }));
+                                            markDirty();
+                                        }}
+                                    >
+                                        <option value="12 hours">12 hours</option>
+                                        <option value="24 hours">24 hours</option>
+                                        <option value="48 hours">48 hours</option>
+                                    </select>
+                                </label>
+
+                                <label className="av-rule-row">
+                                    <span>Book up to</span>
+                                    <select
+                                        value={rules.bookAhead}
+                                        onChange={(e) => {
+                                            setRules((r) => ({ ...r, bookAhead: e.target.value }));
+                                            markDirty();
+                                        }}
+                                    >
+                                        <option value="14 days ahead">14 days ahead</option>
+                                        <option value="30 days ahead">30 days ahead</option>
+                                        <option value="60 days ahead">60 days ahead</option>
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className="av-reset-btn"
+                                    onClick={() => {
+                                        setRules(DEFAULT_RULES);
+                                        markDirty();
+                                    }}
+                                >
+                                    Reset to recommended
+                                </button>
+                            </div>
+                        </section>
+
+                        <section className="av-card" aria-label="Barter collaborations">
+                            <h2 className="av-card-title">Barter collaborations</h2>
+                            <p className="av-card-desc">
+                                Whether brands can offer you a product-exchange deal instead of a paid one — based on your Instagram follower count.
+                            </p>
+                            <div className="av-barter-bullet">
+                                • <strong>Available to you</strong> — under 10,000 Instagram followers.
+                            </div>
+                            <p className="av-barter-foot">
+                                AI never takes a barter call, even if your AI agent is on. You’ll handle those yourself.
+                            </p>
+                        </section>
+                    </div>
                 </div>
-            </div>
+            )}
 
             <div className="av-floating-bar" role="region" aria-label="Booking page link">
                 <span style={{ fontSize: 11.5, color: '#7b7b86' }}>Your booking page</span>

@@ -8,6 +8,7 @@ import {
 import './authModal.css';
 
 const DEMO_OTP_CODE = '123456';
+const RESEND_COOLDOWN_SEC = 30;
 
 const DeviceMobileIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="auth-toggle-icon" aria-hidden="true">
@@ -48,10 +49,14 @@ const AuthErrorRow = ({ message }) => {
   );
 };
 
+/**
+ * Email password/signup and mobile OTP authentication modal with Escape-to-close.
+ */
 const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
   const [channel, setChannel] = useState('email');
   const [step, setStep] = useState('entry');
   const [pendingProvider, setPendingProvider] = useState(null);
+  const [pendingSocialExisting, setPendingSocialExisting] = useState(false);
 
   const [emailInput, setEmailInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
@@ -59,7 +64,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
   const [showPassword, setShowPassword] = useState(false);
 
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [resendSeconds, setResendSeconds] = useState(30);
+  const [resendSeconds, setResendSeconds] = useState(RESEND_COOLDOWN_SEC);
 
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
@@ -71,15 +76,25 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
     setChannel('email');
     setStep('entry');
     setPendingProvider(null);
+    setPendingSocialExisting(false);
     setEmailInput('');
     setPhoneInput('');
     setPasswordInput('');
     setShowPassword(false);
     setOtpDigits(['', '', '', '', '', '']);
-    setResendSeconds(30);
+    setResendSeconds(RESEND_COOLDOWN_SEC);
     setErrorMessage('');
     setStatusMessage('');
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen || (step !== 'otp' && step !== 'reset-sent') || resendSeconds <= 0) {
@@ -95,8 +110,8 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
 
   const finishAuth = (user) => {
     creatorsStorage.setSessionUserId(user.id);
-    onAuthenticated(user);
-    onClose();
+    onAuthenticated?.(user);
+    onClose?.();
   };
 
   const handleContinueEntry = (e) => {
@@ -112,7 +127,6 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
         return;
       }
       setEmailInput(cleanEmail);
-
       const existingUser = creatorsStorage.findUserByEmail(cleanEmail);
       setPasswordInput('');
       setShowPassword(false);
@@ -128,7 +142,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
     }
     setPhoneInput(cleanPhone);
     setOtpDigits(['', '', '', '', '', '']);
-    setResendSeconds(30);
+    setResendSeconds(RESEND_COOLDOWN_SEC);
     setStep('otp');
     window.setTimeout(() => otpRefs.current[0]?.focus(), 30);
   };
@@ -136,18 +150,11 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
   const handleExistingPasswordLogin = (e) => {
     e.preventDefault();
     setErrorMessage('');
-
-    if (!passwordInput) {
-      setErrorMessage('Incorrect password. Try again or reset it.');
-      return;
-    }
-
     const user = creatorsStorage.findUserByEmail(emailInput);
-    if (!user || user.password !== passwordInput) {
+    if (!passwordInput || !user || user.password !== passwordInput) {
       setErrorMessage('Incorrect password. Try again or reset it.');
       return;
     }
-
     finishAuth(user);
   };
 
@@ -161,14 +168,13 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
     }
     setEmailInput(targetEmail);
     setStatusMessage(`We've sent a password reset link to ${targetEmail}.`);
-    setResendSeconds(30);
+    setResendSeconds(RESEND_COOLDOWN_SEC);
     setStep('reset-sent');
   };
 
   const handleCreateAccount = (e) => {
     e.preventDefault();
     setErrorMessage('');
-
     const validLen = passwordInput.length >= 8;
     const hasLetter = /[A-Za-z]/.test(passwordInput);
     const hasNum = /\d/.test(passwordInput);
@@ -178,7 +184,6 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
       setErrorMessage('Password must be 8+ characters and include a letter, a number, and a symbol.');
       return;
     }
-
     const createdUser = creatorsStorage.createAccount({
       email: emailInput,
       password: passwordInput,
@@ -188,14 +193,17 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
 
   const handleOtpChange = (index, value) => {
     setErrorMessage('');
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const next = [...otpDigits];
-    next[index] = digit;
-    setOtpDigits(next);
-
-    if (digit && index < 5) {
-      otpRefs.current[index + 1]?.focus();
+    const cleaned = value.replace(/\D/g, '');
+    if (cleaned.length > 1) {
+      const next = [0, 1, 2, 3, 4, 5].map((i) => cleaned[i] || '');
+      setOtpDigits(next);
+      otpRefs.current[Math.min(cleaned.length - 1, 5)]?.focus();
+      return;
     }
+    const next = [...otpDigits];
+    next[index] = cleaned;
+    setOtpDigits(next);
+    if (cleaned && index < 5) otpRefs.current[index + 1]?.focus();
   };
 
   const handleOtpKeyDown = (index, e) => {
@@ -217,30 +225,25 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
     e.preventDefault();
     setErrorMessage('');
     const code = otpDigits.join('');
-
-    if (code.length < 6) {
+    if (code.length < 6 || code !== DEMO_OTP_CODE) {
       setErrorMessage("That code didn't match. Try again.");
       return;
     }
-
-    if (code !== DEMO_OTP_CODE) {
-      setErrorMessage("That code didn't match. Try again.");
-      return;
-    }
-
     const existingPhoneUser = creatorsStorage.findUserByPhone(phoneInput);
     if (existingPhoneUser) {
       finishAuth(existingPhoneUser);
       return;
     }
-
     const createdPhoneUser = creatorsStorage.createAccount({ phone: phoneInput });
     finishAuth(createdPhoneUser);
   };
 
   const handleSocialClick = (provider) => {
     setErrorMessage('');
+    const socialEmail =
+      provider === 'Google' ? 'creator.google@example.com' : 'creator.apple@example.com';
     setPendingProvider(provider);
+    setPendingSocialExisting(Boolean(creatorsStorage.findUserByEmail(socialEmail)));
     setStep('social-confirm');
   };
 
@@ -248,9 +251,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
     if (!pendingProvider) return;
     setErrorMessage('');
     const socialEmail =
-      pendingProvider === 'Google'
-        ? 'creator.google@example.com'
-        : 'creator.apple@example.com';
+      pendingProvider === 'Google' ? 'creator.google@example.com' : 'creator.apple@example.com';
     const existing = creatorsStorage.findUserByEmail(socialEmail);
     if (existing) {
       finishAuth(existing);
@@ -280,13 +281,9 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
         onClick={() => {
           setErrorMessage('');
           setPendingProvider(null);
-          if (step === 'reset-request') {
-            setStep('reset-sent');
-          } else if (step === 'reset-sent') {
-            setStep('existing-password');
-          } else {
-            setStep('entry');
-          }
+          if (step === 'reset-request') setStep('reset-sent');
+          else if (step === 'reset-sent') setStep('existing-password');
+          else setStep('entry');
         }}
       >
         <ArrowLeft size={16} />
@@ -301,7 +298,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
       aria-modal="true"
       aria-label="Authentication modal"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose?.();
       }}
     >
       <div className="auth-card">
@@ -309,7 +306,6 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
           <>
             <div className="auth-section-a">
               <div className="auth-avatar-badge" aria-label="Checker brand mark" />
-
               <div className="auth-heading-group">
                 <h2 className="auth-title">Welcome to Creators.app</h2>
                 <p className="auth-subtitle">Please sign in or sign up below.</p>
@@ -329,6 +325,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
                     className="auth-mobile-toggle"
                     onClick={() => {
                       setErrorMessage('');
+                      setStatusMessage('');
                       setChannel((prev) => (prev === 'email' ? 'phone' : 'email'));
                     }}
                   >
@@ -399,11 +396,17 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
             <div>
               <h2 className="auth-title">Continue with {pendingProvider}?</h2>
               <p className="auth-subtitle">
-                This will sign you in with a demo {pendingProvider} account (
-                {pendingProvider === 'Google' ? 'creator.google@example.com' : 'creator.apple@example.com'}).
+                {pendingSocialExisting
+                  ? `Sign back into your existing ${pendingProvider} demo account.`
+                  : `Create and sign into a new ${pendingProvider} demo account.`}
               </p>
             </div>
-            <button type="button" className="auth-continue-btn is-active" style={{ marginTop: 0 }} onClick={handleConfirmSocialAuth}>
+            <button
+              type="button"
+              className="auth-continue-btn is-active"
+              style={{ marginTop: 0 }}
+              onClick={handleConfirmSocialAuth}
+            >
               Confirm &amp; Continue with {pendingProvider}
             </button>
             <button
@@ -469,7 +472,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
                   onClick={() => {
                     setErrorMessage('');
                     setStatusMessage(`We've sent a password reset link to ${emailInput}.`);
-                    setResendSeconds(30);
+                    setResendSeconds(RESEND_COOLDOWN_SEC);
                     setStep('reset-sent');
                   }}
                 >
@@ -508,8 +511,13 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
             </button>
             <div className="auth-recovery-footer">
               <span>Didn&apos;t get it? </span>
-              <button type="button" className="auth-otp-resend-btn" onClick={() => setStep('reset-request')}>
-                Resend link
+              <button
+                type="button"
+                className="auth-otp-resend-btn"
+                disabled={resendSeconds > 0}
+                onClick={() => setStep('reset-request')}
+              >
+                {resendSeconds > 0 ? `Resend in ${formatTimer(resendSeconds)}` : 'Resend link'}
               </button>
             </div>
           </div>
@@ -617,7 +625,7 @@ const AuthModal = ({ isOpen, onClose, onAuthenticated }) => {
                   onClick={() => {
                     setErrorMessage('');
                     setOtpDigits(['', '', '', '', '', '']);
-                    setResendSeconds(30);
+                    setResendSeconds(RESEND_COOLDOWN_SEC);
                     otpRefs.current[0]?.focus();
                   }}
                 >

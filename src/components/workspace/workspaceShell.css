@@ -247,6 +247,7 @@
 }
 
 .ws-user-name {
+  display: block;
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
@@ -257,6 +258,7 @@
 }
 
 .ws-user-email {
+  display: block;
   font-size: 11px;
   line-height: 15px;
   color: #7b7b86;
@@ -347,7 +349,7 @@
   padding: 10px 14px;
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-  z-index: 70;
+  z-index: 110;
 }
 
 /* Bookings C0 Hero & Get Started (Figma-matched) */
@@ -481,7 +483,7 @@
   flex-direction: column;
   gap: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  transform: rotate(6deg);
+  /* transform: rotate(6deg); */
   transform-origin: center;
 }
 

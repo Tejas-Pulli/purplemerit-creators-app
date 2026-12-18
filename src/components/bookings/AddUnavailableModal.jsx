@@ -42,55 +42,53 @@ const diffDaysInclusive = (startIso, endIso) => {
 const formatShortDate = (iso) => {
   const dt = parseIsoLocal(iso);
   if (!dt) return iso;
-  return dt.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 };
 
 const formatMonthDay = (iso) => {
   const dt = parseIsoLocal(iso);
   if (!dt) return iso;
-  return dt.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
+
+const normalizeRange = (startDate, endDate) => {
+  const a = parseIsoLocal(startDate);
+  const b = parseIsoLocal(endDate);
+  if (!a || !b) return null;
+  return a <= b
+    ? { start: toIsoLocal(a), end: toIsoLocal(b) }
+    : { start: toIsoLocal(b), end: toIsoLocal(a) };
+};
+
+const getCallIsoDate = (call) =>
+  call?.isoDate ||
+  call?.date ||
+  (call?.slotKey && String(call.slotKey).includes('T')
+    ? String(call.slotKey).split('T')[0]
+    : call?.startAt
+      ? toIsoLocal(new Date(call.startAt))
+      : '');
 
 const findFirstAvailableRange = (existingRanges, year, month) => {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const blocked = new Set();
 
   (existingRanges || []).forEach((r) => {
-    const start = parseIsoLocal(r.startDate);
-    const end = parseIsoLocal(r.endDate);
-    if (!start || !end) return;
-    const s = start <= end ? start : end;
-    const e = start <= end ? end : start;
-    const cur = new Date(s);
-    while (cur <= e) {
-      blocked.add(toIsoLocal(cur));
-      cur.setDate(cur.getDate() + 1);
+    const norm = normalizeRange(r.startDate, r.endDate);
+    if (!norm) return;
+    let cur = norm.start;
+    while (cur <= norm.end) {
+      blocked.add(cur);
+      cur = addDaysIso(cur, 1);
     }
   });
 
-  // Prefer Oct 20–22, 2026 if open; otherwise first open 3-day (or 1-day) window in the month
-  const preferredStart = '2026-10-20';
-  const preferredEnd = '2026-10-22';
-  if (
-    year === 2026 &&
-    month === 9 &&
-    !blocked.has('2026-10-20') &&
-    !blocked.has('2026-10-21') &&
-    !blocked.has('2026-10-22')
-  ) {
-    return { start: preferredStart, end: preferredEnd };
-  }
-
+  let fallbackSingle = { start: '', end: '' };
   for (let d = 1; d <= daysInMonth; d += 1) {
     const iso = toIsoLocal(new Date(year, month, d));
     if (blocked.has(iso)) continue;
+    if (!fallbackSingle.start) fallbackSingle = { start: iso, end: iso };
+
     const candidateEnd = toIsoLocal(new Date(year, month, Math.min(d + 2, daysInMonth)));
     let overlaps = false;
     let cur = iso;
@@ -101,13 +99,9 @@ const findFirstAvailableRange = (existingRanges, year, month) => {
       }
       cur = addDaysIso(cur, 1);
     }
-    if (!overlaps) {
-      return { start: iso, end: candidateEnd };
-    }
-    return { start: iso, end: iso };
+    if (!overlaps) return { start: iso, end: candidateEnd };
   }
-
-  return { start: '', end: '' };
+  return fallbackSingle;
 };
 
 const AddUnavailableModal = ({
@@ -117,10 +111,14 @@ const AddUnavailableModal = ({
   onClose,
   onAddRange,
 }) => {
-  const [viewMonth, setViewMonth] = useState({ year: 2026, month: 9 }); // October 2026
-  const [rangeStart, setRangeStart] = useState('2026-10-20');
-  const [rangeEnd, setRangeEnd] = useState('2026-10-22');
-  const [note, setNote] = useState('Goa shoot');
+  const now = useMemo(() => new Date(), []);
+  const [viewMonth, setViewMonth] = useState(() => ({
+    year: now.getFullYear(),
+    month: now.getMonth(),
+  }));
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
+  const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -128,21 +126,28 @@ const AddUnavailableModal = ({
     const initial = findFirstAvailableRange(existingRanges, viewMonth.year, viewMonth.month);
     setRangeStart(initial.start);
     setRangeEnd(initial.end);
+    setNote('');
     setErrorMsg('');
   }, [open, existingRanges, viewMonth.year, viewMonth.month]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   const blockedMap = useMemo(() => {
     const map = new Map();
     (existingRanges || []).forEach((r) => {
-      const start = parseIsoLocal(r.startDate);
-      const end = parseIsoLocal(r.endDate);
-      if (!start || !end) return;
-      const s = start <= end ? start : end;
-      const e = start <= end ? end : start;
-      const cur = new Date(s);
-      while (cur <= e) {
-        map.set(toIsoLocal(cur), r.note || 'Unavailable');
-        cur.setDate(cur.getDate() + 1);
+      const norm = normalizeRange(r.startDate, r.endDate);
+      if (!norm) return;
+      let cur = norm.start;
+      while (cur <= norm.end) {
+        map.set(cur, r.note || 'Unavailable');
+        cur = addDaysIso(cur, 1);
       }
     });
     return map;
@@ -151,7 +156,7 @@ const AddUnavailableModal = ({
   const calendarCells = useMemo(() => {
     const { year, month } = viewMonth;
     const firstOfMonth = new Date(year, month, 1);
-    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday = 0
+    const startOffset = (firstOfMonth.getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const prevMonthDays = new Date(year, month, 0).getDate();
 
@@ -164,75 +169,57 @@ const AddUnavailableModal = ({
       });
     }
     for (let d = 1; d <= daysInMonth; d += 1) {
-      cells.push({
-        iso: toIsoLocal(new Date(year, month, d)),
-        day: d,
-        outside: false,
-      });
+      cells.push({ iso: toIsoLocal(new Date(year, month, d)), day: d, outside: false });
     }
     const remaining = (7 - (cells.length % 7)) % 7;
     for (let d = 1; d <= remaining; d += 1) {
-      cells.push({
-        iso: toIsoLocal(new Date(year, month + 1, d)),
-        day: d,
-        outside: true,
-      });
+      cells.push({ iso: toIsoLocal(new Date(year, month + 1, d)), day: d, outside: true });
     }
     return cells;
   }, [viewMonth]);
 
-  const startIso = useMemo(() => {
-    if (!rangeStart) return '';
-    if (!rangeEnd) return rangeStart;
-    return rangeStart <= rangeEnd ? rangeStart : rangeEnd;
-  }, [rangeStart, rangeEnd]);
-
-  const endIso = useMemo(() => {
-    if (!rangeEnd) return rangeStart;
-    if (!rangeStart) return rangeEnd;
-    return rangeStart <= rangeEnd ? rangeEnd : rangeStart;
+  const { startIso, endIso } = useMemo(() => {
+    if (!rangeStart && !rangeEnd) return { startIso: '', endIso: '' };
+    if (!rangeEnd) return { startIso: rangeStart, endIso: rangeStart };
+    if (!rangeStart) return { startIso: rangeEnd, endIso: rangeEnd };
+    return rangeStart <= rangeEnd
+      ? { startIso: rangeStart, endIso: rangeEnd }
+      : { startIso: rangeEnd, endIso: rangeStart };
   }, [rangeStart, rangeEnd]);
 
   const overlappingExisting = useMemo(() => {
     if (!startIso || !endIso) return [];
     return (existingRanges || []).filter((r) => {
-      const rStart = r.startDate <= r.endDate ? r.startDate : r.endDate;
-      const rEnd = r.startDate <= r.endDate ? r.endDate : r.startDate;
-      return startIso <= rEnd && endIso >= rStart;
+      const norm = normalizeRange(r.startDate, r.endDate);
+      if (!norm) return false;
+      return startIso <= norm.end && endIso >= norm.start;
     });
   }, [existingRanges, startIso, endIso]);
 
   const affectedCalls = useMemo(() => {
     if (!startIso || !endIso) return [];
-    const matched = (upcomingCalls || []).filter(
-      (c) => c.date >= startIso && c.date <= endIso
-    );
-    if (matched.length > 0) return matched;
-    if (startIso === '2026-10-20' && endIso === '2026-10-22') {
-      return [
-        {
-          id: 'demo-1',
-          name: 'Ananya Rao',
-          meta: 'Wed, Oct 21 · 6:00 PM · Voice',
-        },
-        {
-          id: 'demo-2',
-          name: 'Mamaearth',
-          meta: 'Thu, Oct 22 · 2:00 PM · Video',
-        },
-      ];
-    }
-    return [];
+    return (upcomingCalls || [])
+      .filter((c) => c.status !== 'cancelled' && c.stage !== 'cancelled')
+      .filter((c) => {
+        const callIso = getCallIsoDate(c);
+        return callIso && callIso >= startIso && callIso <= endIso;
+      })
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        meta:
+          c.meta ||
+          `${c.timeLabel || c.timeRange || ''} · ${c.durationMin || 30} min`.replace(/^ · /, ''),
+      }));
   }, [startIso, endIso, upcomingCalls]);
 
   if (!open) return null;
 
   const dayCount = startIso && endIso ? diffDaysInclusive(startIso, endIso) : 0;
-  const monthLabel = new Date(
-    viewMonth.year,
-    viewMonth.month,
-    1
-  ).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthLabel = new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   const rangeCrossesBlocked = (aIso, bIso) => {
     const s = aIso <= bIso ? aIso : bIso;
@@ -250,22 +237,18 @@ const AddUnavailableModal = ({
       setErrorMsg(`${formatMonthDay(iso)} is already unavailable (${blockedMap.get(iso)}).`);
       return;
     }
-
     setErrorMsg('');
-
-    if (!rangeStart || (rangeStart !== rangeEnd && rangeStart < rangeEnd)) {
+    if (!rangeStart || !rangeEnd || rangeStart !== rangeEnd) {
       setRangeStart(iso);
       setRangeEnd(iso);
       return;
     }
-
     if (rangeCrossesBlocked(rangeStart, iso)) {
       setRangeStart(iso);
       setRangeEnd(iso);
       setErrorMsg('Selection cannot span across already-unavailable days.');
       return;
     }
-
     if (iso < rangeStart) {
       setRangeEnd(rangeStart);
       setRangeStart(iso);
@@ -280,7 +263,6 @@ const AddUnavailableModal = ({
       setErrorMsg('Select at least one available day.');
       return;
     }
-
     if (overlappingExisting.length > 0) {
       const first = overlappingExisting[0];
       setErrorMsg(
@@ -288,14 +270,13 @@ const AddUnavailableModal = ({
       );
       return;
     }
-
-    onAddRange({
+    onAddRange?.({
       id: `unavail-${Date.now()}`,
       startDate: startIso,
       endDate: endIso,
       note: note.trim() || 'Unavailable',
     });
-    onClose();
+    onClose?.();
   };
 
   return (
@@ -305,25 +286,18 @@ const AddUnavailableModal = ({
       aria-modal="true"
       aria-labelledby="av-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) onClose?.();
       }}
     >
       <form className="av-modal" onSubmit={handleSubmit}>
         <div className="av-modal-header">
           <div>
-            <h2 id="av-modal-title" className="av-modal-title">
-              Add unavailable days
-            </h2>
+            <h2 id="av-modal-title" className="av-modal-title">Add unavailable days</h2>
             <p className="av-modal-subtitle">
               Pick the days you’re not available. No one can book you on these days.
             </p>
           </div>
-          <button
-            type="button"
-            className="av-modal-close"
-            aria-label="Close modal"
-            onClick={onClose}
-          >
+          <button type="button" className="av-modal-close" aria-label="Close modal" onClick={onClose}>
             <X size={16} />
           </button>
         </div>
@@ -363,9 +337,7 @@ const AddUnavailableModal = ({
 
           <div className="av-cal-weekdays">
             {WEEKDAYS.map((wd) => (
-              <span key={wd} className="av-cal-weekday">
-                {wd}
-              </span>
+              <span key={wd} className="av-cal-weekday">{wd}</span>
             ))}
           </div>
 
@@ -374,9 +346,7 @@ const AddUnavailableModal = ({
               const blockedReason = blockedMap.get(cell.iso);
               const isStart = Boolean(startIso && cell.iso === startIso);
               const isEnd = Boolean(endIso && cell.iso === endIso);
-              const inRange = Boolean(
-                startIso && endIso && cell.iso > startIso && cell.iso < endIso
-              );
+              const inRange = Boolean(startIso && endIso && cell.iso > startIso && cell.iso < endIso);
 
               return (
                 <button
@@ -435,16 +405,14 @@ const AddUnavailableModal = ({
         )}
 
         <div className="av-modal-field">
-          <label htmlFor="av-note-input" className="av-modal-label">
-            Note for yourself (optional)
-          </label>
+          <label htmlFor="av-note-input" className="av-modal-label">Note for yourself (optional)</label>
           <input
             id="av-note-input"
             type="text"
             className="av-modal-input"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Goa shoot"
+            placeholder="e.g. Travel / shoot"
           />
         </div>
 
@@ -454,24 +422,21 @@ const AddUnavailableModal = ({
               <AlertTriangle size={14} />
               <span>{affectedCalls.length} booked calls fall on these days</span>
             </div>
-
             {affectedCalls.map((call) => (
               <div key={call.id} className="av-affected-row">
                 <strong>{call.name}</strong>
                 <span>{call.meta}</span>
               </div>
             ))}
-
             <p className="av-affected-foot">
-              These calls stay booked. If you can’t make one, cancel it from Upcoming — they’ll get your booking link to pick another time.
+              These calls stay booked. If you can’t make one, cancel it from Upcoming — they’ll get your
+              booking link to pick another time.
             </p>
           </div>
         )}
 
         <div className="av-modal-footer">
-          <button type="button" className="av-modal-cancel" onClick={onClose}>
-            Cancel
-          </button>
+          <button type="button" className="av-modal-cancel" onClick={onClose}>Cancel</button>
           <button
             type="submit"
             className="av-modal-submit"

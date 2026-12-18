@@ -14,7 +14,7 @@
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  z-index: 100;
+  z-index: 110;
   font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   color: #ffffff;
 }
@@ -37,15 +37,6 @@
   animation: av-toast-rotate 0.9s linear infinite;
 }
 
-@keyframes av-toast-rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .av-toast-text {
   font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
@@ -56,4 +47,18 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.av-toast.is-error {
+  background: #b42318;
+}
+
+@keyframes av-toast-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
