@@ -1,4 +1,4 @@
-/* Dedicated modal styles for AuthModal matching Figma Auth Card specs (3a: 560x611 Hug, 3b: 560x458 Hug, 3c: 560x453 Hug). */
+/* Dedicated modal styles for AuthModal matching Figma Auth Card specs (3a, 3b, 3c, 3e) + error states. */
 
 .auth-backdrop,
 .auth-backdrop * {
@@ -8,7 +8,6 @@
 .auth-backdrop {
   position: fixed;
   inset: 0;
-  /* background: rgba(15, 23, 42, 0.35); */
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -111,10 +110,8 @@
   margin: 0;
   font-family: 'Geist', 'Inter', sans-serif;
   font-weight: 600;
-  font-style: normal;
   font-size: 20px;
   line-height: 28px;
-  letter-spacing: 0;
   color: #353241;
 }
 
@@ -125,10 +122,8 @@
   margin: 0;
   font-family: 'Inter', 'Geist', sans-serif;
   font-weight: 400;
-  font-style: normal;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   color: #5f5f69;
 }
 
@@ -149,33 +144,24 @@
 }
 
 .auth-email-label {
-  min-width: 43px;
   height: 24px;
-  transform: rotate(0deg);
-  opacity: 1;
   font-weight: 600;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   color: #353241;
   display: inline-flex;
   align-items: center;
 }
 
 .auth-mobile-toggle {
-  width: auto;
   height: 24px;
   gap: 6px;
-  transform: rotate(0deg);
-  opacity: 1;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   display: inline-flex;
-  flex-direction: row;
   align-items: center;
-  justify-content: flex-end;
   white-space: nowrap;
 }
 
@@ -191,14 +177,10 @@
 }
 
 .auth-mobile-label {
-  min-height: 24px;
   font-weight: 600;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   color: #5f5f69;
-  display: inline-flex;
-  align-items: center;
 }
 
 .auth-input {
@@ -210,25 +192,22 @@
   border: 1px solid #e2e0e6;
   background: #ffffff;
   font-family: 'Inter', 'Geist', sans-serif;
-  font-weight: 400;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   color: #353241;
   outline: none;
 }
 
 .auth-input::placeholder {
-  font-family: 'Inter', 'Geist', sans-serif;
-  font-weight: 400;
-  font-size: 14px;
-  line-height: 24px;
-  letter-spacing: 0;
   color: #6c6c77;
 }
 
 .auth-input:focus {
   border-color: #353241;
+}
+
+.auth-input.is-error {
+  border-color: #9c2226;
 }
 
 .auth-input-wrap {
@@ -273,7 +252,6 @@
   font-weight: 600;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   cursor: not-allowed;
   display: inline-flex;
   align-items: center;
@@ -305,7 +283,6 @@
   font-weight: 600;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -318,7 +295,6 @@
 
 .auth-social-label-google {
   min-width: 148px;
-  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -326,13 +302,11 @@
 
 .auth-social-label-apple {
   min-width: 138px;
-  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-/* Figma 3b / 3c / 3e Card: Padding 48px, Gap 24px, left-aligned */
 .auth-stack {
   width: 100%;
   padding: 48px;
@@ -371,7 +345,6 @@
   background: none;
   border: none;
   padding: 0;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-size: 13px;
   font-weight: 600;
   color: #353241;
@@ -395,13 +368,21 @@
   margin-top: 8px;
 }
 
-.auth-error {
-  margin: 10px 0 0;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #dc2626;
-  font-size: 13px;
+/* Figma inline validation row: warning icon (#353241) + 12px #9C2226 copy */
+.auth-inline-error {
+  margin: 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #9c2226;
+}
+
+.auth-warning-icon {
+  color: var(--Icon-Primary, #353241);
+  flex-shrink: 0;
 }
 
 .auth-otp-heading-group {
@@ -415,12 +396,9 @@
 
 .auth-otp-title {
   margin: 0;
-  min-height: 28px;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-weight: 500;
   font-size: 20px;
   line-height: 28px;
-  letter-spacing: 0;
   color: #353241;
 }
 
@@ -428,12 +406,9 @@
   margin: 0;
   width: 100%;
   max-width: 462px;
-  min-height: 24px;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-weight: 400;
   font-size: 14px;
   line-height: 24px;
-  letter-spacing: 0;
   color: #5f5f69;
 }
 
@@ -453,11 +428,8 @@
   flex: 0 1 56px;
   min-width: 0;
   text-align: center;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-size: 20px;
   font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0;
   border-radius: 8px;
   border: 1px solid #e2e0e6;
   background: #ffffff;
@@ -469,16 +441,16 @@
   border-color: #353241;
 }
 
+.auth-otp-box.is-error {
+  border-color: #9c2226;
+}
+
 .auth-otp-resend-line {
   width: 100%;
   max-width: 462px;
   margin-top: 16px;
   text-align: center;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0;
   color: #6c6c77;
 }
 
@@ -486,11 +458,7 @@
   background: none;
   border: none;
   padding: 0;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0;
   color: #6c6c77;
   cursor: pointer;
 }
@@ -508,31 +476,20 @@
   background: none;
   border: none;
   padding: 0;
-  min-height: 24px;
-  font-family: 'Inter', 'Geist', sans-serif;
   font-weight: 600;
   font-size: 14px;
   line-height: 24px;
   color: #17171c;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-}
-
-.auth-forgot-link:hover {
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .auth-recovery-footer {
   width: 100%;
   max-width: 462px;
-  min-height: 16px;
   text-align: left;
-  font-family: 'Inter', 'Geist', sans-serif;
-  font-weight: 400;
   font-size: 13px;
-  line-height: 1;
-  letter-spacing: 0;
   color: #6c6c77;
 }
 

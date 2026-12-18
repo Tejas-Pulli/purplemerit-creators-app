@@ -74,9 +74,22 @@ const LandingPage = ({
   currentUser = null,
   onEditProfile,
   onSignOut,
+  onNavigate,
 }) => {
+  const isSignedIn = Boolean(currentUser);
+  const canEditProfile = Boolean(currentUser?.profileCompleted && onEditProfile);
+
   const handleOpenAuth = () => {
-    if (onOpenAuth) onOpenAuth();
+    onOpenAuth?.();
+  };
+
+  const handleGoToWorkspace = () => {
+    if (onNavigate) {
+      onNavigate('/workspace');
+      return;
+    }
+    window.history.pushState({}, '', '/workspace');
+    window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
   return (
@@ -103,12 +116,12 @@ const LandingPage = ({
         </nav>
 
         <div className="landing-header-actions">
-          {currentUser ? (
+          {isSignedIn ? (
             <>
               <span className="landing-link">
                 creators.app/{currentUser.username || 'complete-profile'}
               </span>
-              {onEditProfile && (
+              {canEditProfile && (
                 <button
                   type="button"
                   className="header-signin-btn"
@@ -160,13 +173,34 @@ const LandingPage = ({
         </p>
 
         <div className="landing-actions">
-          <button
-            type="button"
-            className="cta-primary-btn"
-            onClick={handleOpenAuth}
-          >
-            Get Started
-          </button>
+          {isSignedIn ? (
+            <>
+              <button
+                type="button"
+                className="cta-primary-btn"
+                onClick={handleGoToWorkspace}
+              >
+                Go to Workspace
+              </button>
+              {canEditProfile && (
+                <button
+                  type="button"
+                  className="cta-secondary-btn"
+                  onClick={onEditProfile}
+                >
+                  Edit Profile
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              className="cta-primary-btn"
+              onClick={handleOpenAuth}
+            >
+              Get Started
+            </button>
+          )}
           <a href="#features" className="cta-secondary-btn">
             Learn More
           </a>
@@ -233,9 +267,9 @@ const LandingPage = ({
           <button
             type="button"
             className="cta-primary-btn"
-            onClick={handleOpenAuth}
+            onClick={isSignedIn ? handleGoToWorkspace : handleOpenAuth}
           >
-            Join as a Creator
+            {isSignedIn ? 'Open Workspace' : 'Join as a Creator'}
           </button>
         </div>
       </section>

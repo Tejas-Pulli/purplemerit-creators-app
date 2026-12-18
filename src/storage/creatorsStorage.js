@@ -30,6 +30,7 @@ const SEED_USERS = [
     username: 'aanya',
     avatarUrl: '',
     profileCompleted: true,
+    websiteCustomized: true,
     themeColor: 'purple',
     themeFont: 'Geist',
   },
@@ -188,7 +189,7 @@ function writeJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage write errors in restricted browser modes
+    // Ignore storage quota/private-mode errors
   }
 }
 
@@ -227,6 +228,7 @@ export const creatorsStorage = {
       username: '',
       avatarUrl: '',
       profileCompleted: false,
+      websiteCustomized: false,
       themeColor: 'purple',
       themeFont: 'Geist',
     };
@@ -269,7 +271,7 @@ export const creatorsStorage = {
         window.localStorage.removeItem(STORAGE_KEYS.sessionUserId);
       }
     } catch {
-      // Ignore storage write errors
+      // Ignore storage errors
     }
   },
 

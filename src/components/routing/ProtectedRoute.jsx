@@ -1,33 +1,30 @@
 import React, { useEffect } from 'react';
 
-/**
- * Route guard for authenticated Creators.app routes:
- * - Figma: 3f — Complete your profile
- * - Figma: 3g — Here's your website
- * - Figma: C0-C51b — Bookings & Availability
- * Blocks unauthenticated visitors from viewing protected pages and prevents incomplete
- * accounts (`profileCompleted === false`) from entering the main workspace early.
- */
 const ProtectedRoute = ({
   user,
+  isHydrating = false,
   requireCompletedProfile = false,
   onRedirectToLanding,
   onRedirectToOnboarding,
   children,
 }) => {
-  // Redirect unauthenticated users back to '/' or incomplete accounts to '/onboarding'.
   useEffect(() => {
+    if (isHydrating) return;
+
     if (!user) {
-      onRedirectToLanding();
+      onRedirectToLanding?.();
       return;
     }
 
-    if (requireCompletedProfile && !user.profileCompleted && onRedirectToOnboarding) {
-      onRedirectToOnboarding();
+    if (requireCompletedProfile && !user.profileCompleted) {
+      onRedirectToOnboarding?.();
     }
-  }, [user, requireCompletedProfile, onRedirectToLanding, onRedirectToOnboarding]);
+  }, [user, isHydrating, requireCompletedProfile, onRedirectToLanding, onRedirectToOnboarding]);
 
-  // Render nothing while redirecting so restricted account UI never flashes.
+  if (isHydrating) {
+    return null;
+  }
+
   if (!user) {
     return null;
   }
