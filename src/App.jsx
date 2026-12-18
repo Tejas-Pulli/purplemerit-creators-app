@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import AuthModal from './components/auth/AuthModal';
 import LandingPage from './components/landing/LandingPage';
 import ProfileModal from './components/profile/ProfileModal';
 import WebsitePreviewStep from './components/profile/WebsitePreviewStep';
 import ProtectedRoute from './components/routing/ProtectedRoute';
+import WorkspaceSidebar from './components/workspace/WorkspaceSidebar';
+import BookingsPage from './components/bookings/BookingsPage';
 import { creatorsStorage } from './storage/creatorsStorage';
 
 const ROUTES = {
@@ -32,9 +34,33 @@ const App = () => {
   const [authHydrated, setAuthHydrated] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [idleToast, setIdleToast] = useState('');
+
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((message) => {
+    setIdleToast(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setIdleToast('');
+      toastTimerRef.current = null;
+    }, 2200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const navigate = useCallback((nextRoute) => {
-    const target = Object.values(ROUTES).includes(nextRoute) ? nextRoute : ROUTES.landing;
+    const target = Object.values(ROUTES).includes(nextRoute)
+      ? nextRoute
+      : ROUTES.landing;
     if (window.location.pathname !== target) {
       window.history.pushState({}, '', target);
     }
@@ -133,6 +159,13 @@ const App = () => {
 
   const allowProfileClose = Boolean(currentUser?.profileCompleted);
 
+  const handleSidebarSection = (sectionId, isActiveSection) => {
+    if (isActiveSection) return;
+    showToast(
+      `${sectionId.replace('-', ' ')} is idle for now — coming in a later phase.`
+    );
+  };
+
   return (
     <div className="landing-shell">
       {currentRoute === ROUTES.landing && (
@@ -143,6 +176,7 @@ const App = () => {
             if (currentUser) setProfileModalOpen(true);
           }}
           onSignOut={handleSignOut}
+          onNavigate={navigate}
         />
       )}
 
@@ -158,8 +192,14 @@ const App = () => {
               Creators.app
             </span>
             <div className="landing-header-actions">
-              <span className="landing-link">{currentUser?.email || currentUser?.phone}</span>
-              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
+              <span className="landing-link">
+                {currentUser?.email || currentUser?.phone}
+              </span>
+              <button
+                type="button"
+                className="cta-secondary-btn"
+                onClick={handleSignOut}
+              >
                 <LogOut size={14} />
                 Sign Out
               </button>
@@ -182,8 +222,14 @@ const App = () => {
               Creators.app
             </span>
             <div className="landing-header-actions">
-              <span className="landing-link">creators.app/{currentUser?.username}</span>
-              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
+              <span className="landing-link">
+                creators.app/{currentUser?.username}
+              </span>
+              <button
+                type="button"
+                className="cta-secondary-btn"
+                onClick={handleSignOut}
+              >
                 <LogOut size={14} />
                 Sign Out
               </button>
@@ -205,44 +251,24 @@ const App = () => {
           onRedirectToLanding={redirectToLanding}
           onRedirectToOnboarding={redirectToOnboarding}
         >
-          <header className="landing-nav">
-            <span className="brand-mark">
-              <span className="brand-dot">C</span>
-              Creators.app
-            </span>
-            <div className="landing-header-actions">
-              <span className="landing-link">creators.app/{currentUser?.username}</span>
-              <button
-                type="button"
-                className="cta-secondary-btn"
-                onClick={() => navigate(ROUTES.customize)}
-              >
-                Customize Site
-              </button>
-              <button
-                type="button"
-                className="cta-secondary-btn"
-                onClick={() => setProfileModalOpen(true)}
-              >
-                Edit Profile
-              </button>
-              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
-                <LogOut size={14} />
-                Sign Out
-              </button>
-            </div>
-          </header>
-
-          <main className="landing-hero">
-            <p className="landing-eyebrow">CREATOR WORKSPACE</p>
-            <h1 className="landing-title">
-              Welcome, {currentUser?.firstName} {currentUser?.lastName}
-            </h1>
-            <p className="landing-subtitle">
-              Your profile link creators.app/{currentUser?.username} is live with{' '}
-              {currentUser?.themeColor || 'purple'} theme and {currentUser?.themeFont || 'Geist'}.
-            </p>
-          </main>
+          <div className="ws-layout">
+            <WorkspaceSidebar
+              user={currentUser}
+              activeSection="bookings"
+              onSelectSection={handleSidebarSection}
+              onOpenCustomize={() => navigate(ROUTES.customize)}
+              onEditProfile={() => setProfileModalOpen(true)}
+              onSignOut={handleSignOut}
+            />
+            <main className="ws-main">
+              <BookingsPage
+                user={currentUser}
+                onOpenCustomize={() => navigate(ROUTES.customize)}
+                onNotify={showToast}
+              />
+            </main>
+          </div>
+          {idleToast && <div className="ws-toast">{idleToast}</div>}
         </ProtectedRoute>
       )}
 
