@@ -1,16 +1,3 @@
-/**
- * Client-side persistence layer backed by browser localStorage.
- * Supports:
- * - Auth & Profile flow (Figma: 3a Sign In/Sign Up, 3b Existing Account Password,
- *   3b-recovery-1/2 Reset Password, 3c New Account Password, 3e OTP Verification,
- *   3f Complete your profile, 3g Here's your website)
- * - Bookings & Availability flow (Figma: C0 (alt) Bookings First-time intro,
- *   C1 Calls Landing, C5 Availability & pricing, C23 View details side panel,
- *   C25 Add hours inline edit, C26/C26b Copy hours popover, C27 Add unavailable days modal,
- *   C32 After Decline, C36 Decline Fan modal, C40/C40b/C41/C42 Save & Unsaved modals,
- *   C48 Join window, C49 Upcoming more menu, C50 Call has started, C51/C51b Call notifications)
- */
-
 const STORAGE_KEYS = {
   users: 'creators_app_users_v1',
   sessionUserId: 'creators_app_session_user_v1',
@@ -20,31 +7,18 @@ const STORAGE_KEYS = {
   upcomingCalls: 'creators_app_upcoming_calls_v1',
 };
 
-/**
- * Normalizes email addresses so lookups and uniqueness checks are case-insensitive.
- * Used in Figma: 3a (Email entry), 3b (Existing account), 3c (New account).
- */
 export function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
-/**
- * Normalizes creator handles so `creators.app/<username>` checks stay consistent.
- * Used in Figma: 3f — Profile Completion (Username validation & live URL preview).
- */
 export function normalizeUsername(username) {
   return String(username || '').trim().toLowerCase().replace(/^@+/, '');
 }
 
-/**
- * Normalizes phone numbers by keeping `+` and digits only.
- * Used in Figma: 3a — Sign In or Sign Up via Phone, 3e — OTP Verification.
- */
 export function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d+]/g, '').trim();
 }
 
-// Initial seeded creator account for testing returning-user login (3b) and profile/website states (3f, 3g).
 const SEED_USERS = [
   {
     id: 'usr-aanya',
@@ -61,7 +35,6 @@ const SEED_USERS = [
   },
 ];
 
-// Default weekly schedule matching Figma: C5 — Calls: Availability & pricing · Availability tab.
 const SEED_AVAILABILITY = [
   {
     day: 'Monday',
@@ -109,7 +82,6 @@ const SEED_AVAILABILITY = [
   },
 ];
 
-// Default unavailable date range matching Figma: C5 & C27 — Add unavailable days (Oct 15–18 Travelling).
 const SEED_UNAVAILABLE = [
   {
     id: 'unavail-1',
@@ -119,7 +91,6 @@ const SEED_UNAVAILABLE = [
   },
 ];
 
-// Pending call requests matching Figma: C1 — Calls: Landing, C23 — View details, C36 — Decline, C32 — After Decline.
 const SEED_REQUESTS = [
   {
     id: 'req-priya',
@@ -154,7 +125,6 @@ const SEED_REQUESTS = [
   },
 ];
 
-// Upcoming calls matching Figma: C1, C48 (Join window), C49 (More menu), C50 (Call has started), C51/C51b (Alerts).
 const SEED_UPCOMING = [
   {
     id: 'up-kabir',
@@ -194,52 +164,49 @@ const SEED_UPCOMING = [
   },
 ];
 
-/**
- * Safely reads a JSON value from localStorage and seeds it on first access.
- */
+function cloneFallback(fallback) {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(fallback);
+  }
+  return JSON.parse(JSON.stringify(fallback));
+}
+
 function readJson(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) {
       window.localStorage.setItem(key, JSON.stringify(fallback));
-      return structuredClone(fallback);
+      return cloneFallback(fallback);
     }
     return JSON.parse(raw);
   } catch {
-    return structuredClone(fallback);
+    return cloneFallback(fallback);
   }
 }
 
-/**
- * Safely writes a JSON value to localStorage without throwing on restricted storage.
- */
 function writeJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage write errors in private/restricted browser modes
+    // Ignore storage write errors in restricted browser modes
   }
 }
 
 export const creatorsStorage = {
-  // Returns all stored creator accounts.
   getUsers() {
     return readJson(STORAGE_KEYS.users, SEED_USERS);
   },
 
-  // Finds a creator account by normalized email (Figma: 3a, 3b, 3c, 3b-recovery-1/2).
   findUserByEmail(email) {
     const normalized = normalizeEmail(email);
-    return this.getUsers().find((u) => normalizeEmail(u.email) === normalized);
+    return this.getUsers().find((u) => normalizeEmail(u.email) === normalized) || null;
   },
 
-  // Finds a creator account by normalized phone number (Figma: 3a phone flow, 3e OTP).
   findUserByPhone(phone) {
     const normalized = normalizePhone(phone);
-    return this.getUsers().find((u) => normalizePhone(u.phone) === normalized);
+    return this.getUsers().find((u) => normalizePhone(u.phone) === normalized) || null;
   },
 
-  // Checks whether a username is already used by another creator (Figma: 3f Error - Username Taken).
   isUsernameTaken(username, excludeUserId) {
     const normalized = normalizeUsername(username);
     if (!normalized) return false;
@@ -248,7 +215,6 @@ export const creatorsStorage = {
     );
   },
 
-  // Creates a new creator account with profileCompleted set to false (Figma: 3c -> 3f).
   createAccount({ email, phone, password }) {
     const users = this.getUsers();
     const newUser = {
@@ -269,39 +235,54 @@ export const creatorsStorage = {
     return newUser;
   },
 
-  // Updates fields on an existing creator record (Figma: 3f Profile Completion, 3g Website Customize).
-  updateUser(userId, patch) {
+  updateUser(userId, patch = {}) {
     const users = this.getUsers();
-    let updated;
-    const next = users.map((u) => {
+    let updatedUser = null;
+    const nextUsers = users.map((u) => {
       if (u.id !== userId) return u;
-      updated = {
+      updatedUser = {
         ...u,
         ...patch,
-        email: patch.email ? normalizeEmail(patch.email) : u.email,
-        username: patch.username ? normalizeUsername(patch.username) : u.username,
+        email: patch.email !== undefined ? normalizeEmail(patch.email) : u.email,
+        phone: patch.phone !== undefined ? normalizePhone(patch.phone) : u.phone,
+        username: patch.username !== undefined ? normalizeUsername(patch.username) : u.username,
       };
-      return updated;
+      return updatedUser;
     });
-    writeJson(STORAGE_KEYS.users, next);
-    return updated;
+    writeJson(STORAGE_KEYS.users, nextUsers);
+    return updatedUser;
   },
 
-  // Reads the currently signed-in creator ID.
   getSessionUserId() {
-    return window.localStorage.getItem(STORAGE_KEYS.sessionUserId);
-  },
-
-  // Sets or clears the active creator session.
-  setSessionUserId(userId) {
-    if (userId) {
-      window.localStorage.setItem(STORAGE_KEYS.sessionUserId, userId);
-    } else {
-      window.localStorage.removeItem(STORAGE_KEYS.sessionUserId);
+    try {
+      return window.localStorage.getItem(STORAGE_KEYS.sessionUserId);
+    } catch {
+      return null;
     }
   },
 
-  // Reads & saves weekly availability slots (Figma: C5, C25, C26, C26b, C40-C42).
+  setSessionUserId(userId) {
+    try {
+      if (userId) {
+        window.localStorage.setItem(STORAGE_KEYS.sessionUserId, userId);
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.sessionUserId);
+      }
+    } catch {
+      // Ignore storage write errors
+    }
+  },
+
+  clearSession() {
+    this.setSessionUserId(null);
+  },
+
+  getSessionUser() {
+    const sessionId = this.getSessionUserId();
+    if (!sessionId) return null;
+    return this.getUsers().find((u) => u.id === sessionId) || null;
+  },
+
   getAvailability() {
     return readJson(STORAGE_KEYS.availability, SEED_AVAILABILITY);
   },
@@ -310,7 +291,6 @@ export const creatorsStorage = {
     writeJson(STORAGE_KEYS.availability, days);
   },
 
-  // Reads & saves unavailable date ranges (Figma: C5, C27 Add unavailable days).
   getUnavailableDays() {
     return readJson(STORAGE_KEYS.unavailableDays, SEED_UNAVAILABLE);
   },
@@ -319,7 +299,6 @@ export const creatorsStorage = {
     writeJson(STORAGE_KEYS.unavailableDays, ranges);
   },
 
-  // Reads & saves incoming call requests (Figma: C1, C23, C36, C32).
   getCallRequests() {
     return readJson(STORAGE_KEYS.callRequests, SEED_REQUESTS);
   },
@@ -328,7 +307,6 @@ export const creatorsStorage = {
     writeJson(STORAGE_KEYS.callRequests, items);
   },
 
-  // Reads & saves upcoming calls (Figma: C1, C48, C49, C50, C51/C51b).
   getUpcomingCalls() {
     return readJson(STORAGE_KEYS.upcomingCalls, SEED_UPCOMING);
   },
