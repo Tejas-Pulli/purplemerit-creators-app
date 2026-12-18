@@ -1,38 +1,266 @@
-import { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import AuthModal from './components/auth/AuthModal';
+import LandingPage from './components/landing/LandingPage';
+import ProfileModal from './components/profile/ProfileModal';
+import WebsitePreviewStep from './components/profile/WebsitePreviewStep';
+import ProtectedRoute from './components/routing/ProtectedRoute';
 import { creatorsStorage } from './storage/creatorsStorage';
 
-/**
- * Phase 1 Foundation Shell (pre-flow bootstrap for Figma 01 Registration & Login + Bookings flows).
- * Verifies localStorage seeding and design token loading before wiring Phase 2 auth screens (3a-3e).
- */
-export function App() {
-  const [users, setUsers] = useState([]);
+const ROUTES = {
+  landing: '/',
+  onboarding: '/onboarding',
+  customize: '/customize',
+  workspace: '/workspace',
+};
 
-  // Seed and load initial creator records on mount.
-  useEffect(() => {
-    setUsers(creatorsStorage.getUsers());
+const getInitialRoute = () => {
+  const path = window.location.pathname;
+  if (
+    path === ROUTES.onboarding ||
+    path === ROUTES.customize ||
+    path === ROUTES.workspace
+  ) {
+    return path;
+  }
+  return ROUTES.landing;
+};
+
+const App = () => {
+  const [currentRoute, setCurrentRoute] = useState(getInitialRoute);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authHydrated, setAuthHydrated] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  const navigate = useCallback((nextRoute) => {
+    const target = Object.values(ROUTES).includes(nextRoute) ? nextRoute : ROUTES.landing;
+    if (window.location.pathname !== target) {
+      window.history.pushState({}, '', target);
+    }
+    setCurrentRoute(target);
   }, []);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextPath = getInitialRoute();
+      const sessionUser = creatorsStorage.getSessionUser();
+      setCurrentUser(sessionUser);
+      setCurrentRoute(nextPath);
+      if (!sessionUser) {
+        setProfileModalOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Hydrate user + session before ProtectedRoute guards evaluate.
+  useEffect(() => {
+    const sessionUser = creatorsStorage.getSessionUser();
+    const initialPath = getInitialRoute();
+
+    if (!sessionUser) {
+      creatorsStorage.clearSession();
+      setCurrentUser(null);
+      setProfileModalOpen(false);
+      if (initialPath !== ROUTES.landing) {
+        navigate(ROUTES.landing);
+      }
+      setAuthHydrated(true);
+      return;
+    }
+
+    setCurrentUser(sessionUser);
+    if (!sessionUser.profileCompleted) {
+      setProfileModalOpen(true);
+      if (initialPath !== ROUTES.onboarding) {
+        navigate(ROUTES.onboarding);
+      }
+    } else if (!sessionUser.websiteCustomized && initialPath === ROUTES.workspace) {
+      navigate(ROUTES.customize);
+    }
+    setAuthHydrated(true);
+  }, [navigate]);
+
+  const handleAuthenticated = (user) => {
+    setCurrentUser(user);
+    setAuthModalOpen(false);
+    if (!user.profileCompleted) {
+      setProfileModalOpen(true);
+      navigate(ROUTES.onboarding);
+    } else if (!user.websiteCustomized) {
+      setProfileModalOpen(false);
+      navigate(ROUTES.customize);
+    } else {
+      setProfileModalOpen(false);
+      navigate(ROUTES.workspace);
+    }
+  };
+
+  const handleProfileSaved = (updatedUser) => {
+    setCurrentUser(updatedUser);
+    setProfileModalOpen(false);
+    if (updatedUser.websiteCustomized) {
+      navigate(ROUTES.workspace);
+    } else {
+      navigate(ROUTES.customize);
+    }
+  };
+
+  const handleWebsiteComplete = (updatedUser) => {
+    setCurrentUser(updatedUser);
+    navigate(ROUTES.workspace);
+  };
+
+  const handleSignOut = () => {
+    creatorsStorage.clearSession();
+    setCurrentUser(null);
+    setProfileModalOpen(false);
+    navigate(ROUTES.landing);
+  };
+
+  const redirectToLanding = useCallback(() => {
+    setCurrentUser(null);
+    setProfileModalOpen(false);
+    navigate(ROUTES.landing);
+  }, [navigate]);
+
+  const redirectToOnboarding = useCallback(() => {
+    setProfileModalOpen(true);
+    navigate(ROUTES.onboarding);
+  }, [navigate]);
+
+  const allowProfileClose = Boolean(currentUser?.profileCompleted);
+
   return (
-    <main style={{ padding: '2rem', maxWidth: 720, margin: '0 auto' }}>
-      <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Creators.app — Phase 1 Foundation</h1>
-      <p style={{ color: 'var(--text-secondary)' }}>
-        React.js scaffold, Cursor rules, design tokens, and normalized localStorage repository ready.
-      </p>
-      <div
-        style={{
-          marginTop: '1rem',
-          padding: '1rem',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-md)',
-          background: 'var(--bg-subtle)',
-        }}
-      >
-        <strong>Seeded creator accounts:</strong> {users.length} (
-        {users.map((u) => `@${u.username}`).join(', ')})
-      </div>
-    </main>
+    <div className="landing-shell">
+      {currentRoute === ROUTES.landing && (
+        <LandingPage
+          currentUser={currentUser}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onEditProfile={() => {
+            if (currentUser) setProfileModalOpen(true);
+          }}
+          onSignOut={handleSignOut}
+        />
+      )}
+
+      {currentRoute === ROUTES.onboarding && (
+        <ProtectedRoute
+          user={currentUser}
+          isHydrating={!authHydrated}
+          onRedirectToLanding={redirectToLanding}
+        >
+          <header className="landing-nav">
+            <span className="brand-mark">
+              <span className="brand-dot">C</span>
+              Creators.app
+            </span>
+            <div className="landing-header-actions">
+              <span className="landing-link">{currentUser?.email || currentUser?.phone}</span>
+              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
+                <LogOut size={14} />
+                Sign Out
+              </button>
+            </div>
+          </header>
+        </ProtectedRoute>
+      )}
+
+      {currentRoute === ROUTES.customize && (
+        <ProtectedRoute
+          user={currentUser}
+          isHydrating={!authHydrated}
+          requireCompletedProfile
+          onRedirectToLanding={redirectToLanding}
+          onRedirectToOnboarding={redirectToOnboarding}
+        >
+          <header className="landing-nav">
+            <span className="brand-mark">
+              <span className="brand-dot">C</span>
+              Creators.app
+            </span>
+            <div className="landing-header-actions">
+              <span className="landing-link">creators.app/{currentUser?.username}</span>
+              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
+                <LogOut size={14} />
+                Sign Out
+              </button>
+            </div>
+          </header>
+
+          <WebsitePreviewStep
+            user={currentUser}
+            onComplete={handleWebsiteComplete}
+          />
+        </ProtectedRoute>
+      )}
+
+      {currentRoute === ROUTES.workspace && (
+        <ProtectedRoute
+          user={currentUser}
+          isHydrating={!authHydrated}
+          requireCompletedProfile
+          onRedirectToLanding={redirectToLanding}
+          onRedirectToOnboarding={redirectToOnboarding}
+        >
+          <header className="landing-nav">
+            <span className="brand-mark">
+              <span className="brand-dot">C</span>
+              Creators.app
+            </span>
+            <div className="landing-header-actions">
+              <span className="landing-link">creators.app/{currentUser?.username}</span>
+              <button
+                type="button"
+                className="cta-secondary-btn"
+                onClick={() => navigate(ROUTES.customize)}
+              >
+                Customize Site
+              </button>
+              <button
+                type="button"
+                className="cta-secondary-btn"
+                onClick={() => setProfileModalOpen(true)}
+              >
+                Edit Profile
+              </button>
+              <button type="button" className="cta-secondary-btn" onClick={handleSignOut}>
+                <LogOut size={14} />
+                Sign Out
+              </button>
+            </div>
+          </header>
+
+          <main className="landing-hero">
+            <p className="landing-eyebrow">CREATOR WORKSPACE</p>
+            <h1 className="landing-title">
+              Welcome, {currentUser?.firstName} {currentUser?.lastName}
+            </h1>
+            <p className="landing-subtitle">
+              Your profile link creators.app/{currentUser?.username} is live with{' '}
+              {currentUser?.themeColor || 'purple'} theme and {currentUser?.themeFont || 'Geist'}.
+            </p>
+          </main>
+        </ProtectedRoute>
+      )}
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
+
+      <ProfileModal
+        isOpen={profileModalOpen}
+        user={currentUser}
+        allowClose={allowProfileClose}
+        onClose={() => setProfileModalOpen(false)}
+        onSaved={handleProfileSaved}
+      />
+    </div>
   );
-}
+};
 
 export default App;

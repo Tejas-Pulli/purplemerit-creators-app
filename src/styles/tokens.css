@@ -1,4 +1,4 @@
-/* Design tokens shared across Auth (3a-3e), Profile & Website Preview (3f-3g), and Bookings (C0-C51b). */
+/* Design tokens shared across Auth (Figma: 3a-3e), Lo-Fi Landing Page, Profile & Website Preview (3f-3g), and Bookings (C0-C51b). */
 :root {
   --bg-page: #ffffff;
   --bg-subtle: #f7f7f8;
@@ -13,20 +13,32 @@
   --border-strong: #d1d5db;
   --accent-primary: #6d28d9;
   --accent-primary-hover: #5b21b6;
+  --accent-soft: #f3e8ff;
   --danger: #dc2626;
   --danger-bg: #fef2f2;
   --warning-bg: #fffbeb;
   --warning-border: #fcd34d;
   --success: #15803d;
   --success-bg: #16a34a;
+
+  /* Figma Landing Page — Lo-Fi (Dummy) color and radius tokens */
+  --lofi-header-bg: #f5f5f5;
+  --lofi-eyebrow-color: #8c8c8c;
+  --lofi-headline-color: #333333;
+  --lofi-copy-color: #737373;
+  --lofi-btn-primary-bg: #4d4d4d;
+  --lofi-btn-secondary-border: #b3b3b3;
+  --lofi-placeholder-bg: #d9d9d9;
+  --lofi-radius: 4px;
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
   --radius-pill: 9999px;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.16);
-  --font-active: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.18);
+  --font-active: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 * {
@@ -42,4 +54,10 @@ body,
   color: var(--text-primary);
   font-family: var(--font-active);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Ensure form controls inherit the active design font. */
+button,
+input {
+  font-family: inherit;
 }
